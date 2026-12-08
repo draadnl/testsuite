@@ -1,0 +1,882 @@
+import { Head, Link, router, usePoll } from '@inertiajs/react';
+import { useEffect, useRef, useState } from 'react';
+import PagesStage from '@/components/pages-stage';
+import { Counter, day, Dots, host, label, LIGHT, longDay, path, Pijl, time, TYPE, themesLabel, type Theme } from '@/components/testsuite';
+
+type Sev = 'kritiek' | 'hoog' | 'middel' | 'laag';
+type Lh = { score: number; lcp: number; cls: number; tbt: number; fcp: number; weight: number };
+type St = 'nieuw' | 'open' | 'opgelost';
+type Finding = { theme: string; id: string; title: string; sev: Sev; fix: string | null; st: St; pages: { url: string | null; detail: string | null }[] };
+type Result = {
+    total: number | null;
+    capped: boolean;
+    blocking: number;
+    themes: Record<string, number | null>;
+    findings: Finding[];
+    checked: number;
+    lighthouse: (Lh & { mobile?: Lh; desktop?: Lh }) | null;
+};
+type Run = {
+    id: number;
+    url: string;
+    type: string;
+    themes: string[];
+    status: 'wachtrij' | 'bezig' | 'klaar' | 'mislukt';
+    phase: string | null;
+    pages: { url: string; state?: string; title?: string; shot?: string }[] | null;
+    score: number | null;
+    result: Result | null;
+    error: string | null;
+    noindex: boolean;
+    created_at: string;
+};
+type Earlier = { id: number; url: string; type: string; themes: string[]; status: string; score: number | null; created_at: string };
+type Uitz = { id: number; theme: string; check_id: string; title: string; path: string | null; reden: string | null; created_at: string };
+type Spel = { word: string; suggest: string[]; pages: { url: string; zin: string }[] };
+type Props = { run: Run; themes: Theme[]; shotBase: string; previous: { id: number; score: number | null; created_at: string } | null; history: [number | null, string][]; earlier: Earlier[]; uitzonderingen: Uitz[]; spelling: Spel[] };
+
+const W: Record<Sev, number> = { kritiek: 10, hoog: 5, middel: 2, laag: 1 };
+const SEV: Record<Sev, string> = { kritiek: 'Kritiek', hoog: 'Hoog', middel: 'Middel', laag: 'Laag' };
+const STN: Record<St, string> = { nieuw: 'Nieuw', open: 'Nog open', opgelost: 'Opgelost' };
+
+export default function RunPage(props: Props) {
+    const { run } = props;
+    const running = run.status === 'wachtrij' || run.status === 'bezig';
+    const { stop } = usePoll(1500, { only: ['run', 'previous', 'history'] }, { autoStart: running });
+    useEffect(() => {
+        if (!running) stop();
+    }, [running, stop]);
+
+    return (
+        <section className="view">
+            <Head title={host(run.url)} />
+            {running && <Busy {...props} />}
+            {run.status === 'mislukt' && (
+                <div className="doek" style={{ display: 'grid', gap: '1rem' }}>
+                    <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
+                        {TYPE[run.type]} · {host(run.url)}
+                    </span>
+                    <h2>
+                        De test is <em className="r">mislukt.</em>
+                    </h2>
+                    <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85rem', margin: 0 }}>{run.error}</pre>
+                </div>
+            )}
+            {run.status === 'klaar' && run.result && <Report {...props} result={run.result} />}
+        </section>
+    );
+}
+
+/* ---------- BEZIG ---------- */
+function Busy({ run, themes }: Props) {
+    const pages = run.pages ?? [];
+    const done = pages.filter((p) => p.state === 'klaar').length;
+    const order = ['kiezen', 'site', 'meten', 'lighthouse', 'score'];
+    const at = run.status === 'wachtrij' ? -1 : order.indexOf(run.phase ?? 'kiezen');
+    const pct = Math.round(run.status === 'wachtrij' ? 0 : at === 0 ? 5 : at === 1 ? 10 : at === 2 ? 15 + (65 * done) / Math.max(pages.length, 1) : at === 3 ? 85 : 95);
+    const withLh = run.themes.includes('snelheid');
+    const phases: [string, string, string][] = [
+        ['kiezen', "Pagina's vinden", pages.length ? `${pages.length} pagina${pages.length === 1 ? '' : "'s"}` : 'Links op de homepage'],
+        ['site', 'Site-checks', 'HTTPS, headers, robots.txt, sitemap'],
+        ['meten', "Pagina's meten", `${done} van ${pages.length || '…'} pagina's`],
+        ['lighthouse', 'Lighthouse', withLh ? 'Mobiel en desktop, eerste pagina' : 'Niet gekozen'],
+        ['score', 'Score', 'Wegen en optellen'],
+    ];
+    const n = run.themes.length;
+
+    return (
+        <>
+            <div className="doek run-hero">
+                <div style={{ display: 'grid', gap: '1rem', minWidth: 0 }}>
+                    <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
+                        {TYPE[run.type]} · {host(run.url)} · {themesLabel(run.themes, themes).toLowerCase()}
+                    </span>
+                    <h2>
+                        {run.status === 'wachtrij' ? 'De test staat in de rij. ' : 'De suite meet. '}
+                        <em className="r">Je kunt dit scherm sluiten.</em>
+                    </h2>
+                    <div className="bar" role="progressbar" aria-label="Voortgang" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                        <i style={{ width: pct + '%', transition: 'width .6s' }} />
+                    </div>
+                    <p className="small" style={{ color: 'var(--on-dark-muted)' }}>
+                        {run.status === 'wachtrij' ? 'Blijft dit staan? Dan draait de wachtrij niet: php artisan queue:work' : `Gestart om ${time(run.created_at)}. Het rapport verschijnt hier vanzelf.`}
+                    </p>
+                </div>
+                <div className="pct" style={{ display: 'grid', gap: '.5rem', justifyItems: 'end' }}>
+                    <Dots value={pct} px={9} />
+                    <span className="small" style={{ color: 'var(--on-dark-muted)' }}>
+                        procent klaar
+                    </span>
+                </div>
+            </div>
+
+            <div className="phases">
+                {phases.map(([k, b, s], i) => {
+                    const state = at > i || (k === 'lighthouse' && !withLh && at > 2) ? 'done' : at === i ? 'busy' : 'wait';
+
+                    return (
+                        <div key={k} className={'phase ' + state}>
+                            <span className="st">{state === 'done' ? 'Klaar' : state === 'busy' ? 'Bezig' : 'Wacht'}</span>
+                            <b>{b}</b>
+                            <span className="small num">{s}</span>
+                        </div>
+                    );
+                })}
+            </div>
+
+            <div className="sec">
+                <div className="legend-row">
+                    <span>
+                        <i className="cell d" />
+                        Gemeten
+                    </span>
+                    <span>
+                        <i className="cell b" />
+                        Bezig
+                    </span>
+                    <span>
+                        <i className="cell" />
+                        Wacht
+                    </span>
+                    <span>Eén vakje per gekozen thema</span>
+                </div>
+                <div className="tbl-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Pagina</th>
+                                <th>Thema's</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {pages.map((p) => (
+                                <tr key={p.url}>
+                                    <td className="pg-url">{path(p.url)}</td>
+                                    <td>
+                                        <span className="cells">
+                                            {Array.from({ length: n }, (_, i) => (
+                                                <i key={i} className={'cell ' + (p.state === 'klaar' ? 'd' : p.state === 'bezig' ? 'b' : '')} />
+                                            ))}
+                                        </span>
+                                    </td>
+                                    <td>{p.state === 'klaar' ? 'Klaar' : p.state === 'bezig' ? 'Bezig' : 'Wacht'}</td>
+                                </tr>
+                            ))}
+                            {!pages.length && (
+                                <tr>
+                                    <td colSpan={3} className="empty">
+                                        Pagina's worden gezocht…
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </>
+    );
+}
+
+/* ---------- RAPPORT ---------- */
+function Spark({ hist }: { hist: [number | null, string][] }) {
+    const w = 300,
+        h = 70,
+        pad = 10,
+        min = Math.min(60, ...hist.map((p) => p[0] ?? 100)),
+        max = 100;
+    const x = (i: number) => pad + (i * (w - 2 * pad)) / (hist.length - 1);
+    const y = (v: number) => h - pad - ((v - min) / (max - min)) * (h - 2 * pad - 12);
+    const d = hist.map((p, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(p[0] ?? 0)).join(' ');
+
+    return (
+        <svg className="spark" viewBox="0 0 300 70" aria-hidden="true">
+            <line x1="0" x2={w} y1={y(90)} y2={y(90)} stroke="#faf4ef" strokeOpacity=".25" strokeDasharray="3 4" />
+            <text x="0" y={y(90) - 4} fontSize="10" fill="#cbbfb6" fontFamily="Hanken Grotesk,sans-serif">
+                90
+            </text>
+            <path d={`${d} L${x(hist.length - 1)} ${h} L${x(0)} ${h} Z`} fill="#faf4ef" fillOpacity=".08" />
+            <path d={d} fill="none" stroke="#faf4ef" strokeWidth="2.5" strokeLinejoin="round" />
+            {hist.map((p, i) => {
+                const last = i === hist.length - 1;
+
+                return (
+                    <g key={i}>
+                        <circle cx={x(i)} cy={y(p[0] ?? 0)} r={last ? 5 : 3} fill={last ? '#e9bd3a' : '#faf4ef'} />
+                        <text x={x(i)} y={y(p[0] ?? 0) - 9} textAnchor={i === 0 ? 'start' : last ? 'end' : 'middle'} fontSize="11" fontWeight="700" fill="#faf4ef" fontFamily="Hanken Grotesk,sans-serif">
+                            {p[0]}
+                        </text>
+                    </g>
+                );
+            })}
+        </svg>
+    );
+}
+
+function Report({ run, result, themes, shotBase, previous, history, earlier, uitzonderingen: alleUitz, spelling }: Props & { result: Result }) {
+    // Woordenlijst (inhoud|spel:…) staat los van de uitgezonderde bevindingen.
+    const woorden = alleUitz.filter((u) => u.theme === 'inhoud');
+    const uitzonderingen = alleUitz.filter((u) => u.theme !== 'inhoud');
+    const [q, setQ] = useState('');
+    const [ti, setTi] = useState<string[]>([]);
+    const [st, setSt] = useState<St | ''>('');
+    const [sev, setSev] = useState<Sev[]>([]);
+    const [claude, setClaude] = useState(false);
+    // Uitzonderingen per bevinding gebundeld (één uitzondering op 3 pagina's = 3 rijen).
+    const exGroups = Object.values(
+        uitzonderingen.reduce<Record<string, { key: string; title: string; theme: string; paths: (string | null)[]; reden: string | null; ids: number[] }>>((acc, u) => {
+            const k = u.theme + '|' + u.check_id;
+            acc[k] ??= { key: k, title: u.title, theme: u.theme, paths: [], reden: u.reden, ids: [] };
+            acc[k].paths.push(u.path);
+            acc[k].ids.push(u.id);
+
+            return acc;
+        }, {}),
+    );
+    const undo = (ids: number[]) => router.delete(`/tests/${run.id}/uitzonderingen/${ids.join(',')}`, { preserveScroll: true });
+    const [toast, setToast] = useState<{ title: string; key: string; after: number; msg?: string } | null>(null);
+    useEffect(() => {
+        if (!toast) return;
+        const t = setTimeout(() => setToast(null), 10000);
+
+        return () => clearTimeout(t);
+    }, [toast]);
+    const maxId = Math.max(0, ...alleUitz.map((u) => u.id));
+    const opLijst = (word: string) =>
+        router.post(`/tests/${run.id}/uitzonderingen`, { theme: 'inhoud', check_id: 'spel:' + word, title: word, paths: [] }, { preserveScroll: true, onSuccess: () => setToast({ title: word, key: 'inhoud|spel:' + word, after: maxId, msg: 'staat op de woordenlijst.' }) });
+    const toggle = <T,>(arr: T[], v: T) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+    const clearAll = () => {
+        setQ('');
+        setTi([]);
+        setSt('');
+        setSev([]);
+    };
+
+    const name = (k: string) => themes.find((t) => t.key === k)?.name ?? k;
+    const score = (k: string) => result.themes[k];
+    const measured = themes.filter((t) => score(t.key) != null);
+    const low = [...measured].sort((a, b) => score(a.key)! - score(b.key)!)[0];
+    const all = [...result.findings].sort((a, b) => +(a.st === 'opgelost') - +(b.st === 'opgelost') || W[b.sev] - W[a.sev] || (score(a.theme) ?? 100) - (score(b.theme) ?? 100));
+    const openF = (f: Finding) => f.st !== 'opgelost';
+    const list = all.filter(
+        (f) =>
+            (!ti.length || ti.includes(f.theme)) &&
+            (!st || f.st === st) &&
+            (!sev.length || sev.includes(f.sev)) &&
+            (!q || (f.title + ' ' + (f.fix ?? '') + ' ' + f.pages.map((p) => p.url + ' ' + (p.detail ?? '')).join(' ')).toLowerCase().includes(q.toLowerCase())),
+    );
+    const open = list.filter(openF).length;
+    const cnt = (s: St) => all.filter((f) => f.st === s).length;
+    const total = result.total;
+    const complete = total != null;
+    const sevs = (['kritiek', 'hoog', 'middel', 'laag'] as Sev[]).filter((s) => s !== 'kritiek' || all.some((f) => f.sev === 'kritiek' && openF(f)));
+    const active: [string, string, () => void][] = [
+        ...ti.map((k): [string, string, () => void] => ['th:' + k, name(k), () => setTi(ti.filter((x) => x !== k))]),
+        ...(st ? [['st', STN[st], () => setSt('')] as [string, string, () => void]] : []),
+        ...sev.map((s): [string, string, () => void] => ['sev:' + s, SEV[s], () => setSev(sev.filter((x) => x !== s))]),
+        ...(q ? [['q', `"${q}"`, () => setQ('')] as [string, string, () => void]] : []),
+    ];
+    const pageCount = run.pages?.length ?? 0;
+    const lh = result.lighthouse;
+
+    return (
+        <>
+            <div className="rhead">
+                <div className="rmeta">
+                    <div className="meta-line">
+                        <span className="pill-acc">{TYPE[run.type]}</span>
+                        <span>
+                            {pageCount} pagina{pageCount === 1 ? '' : "'s"}
+                        </span>
+                        <span>{longDay(run.created_at)}</span>
+                        <span>{themesLabel(run.themes, themes)}</span>
+                        <span>suite demo</span>
+                    </div>
+                    <h1>{host(run.url)}</h1>
+                </div>
+                <div className="actions">
+                    <button className="btn btn-accent btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
+                        Loop dit rapport door met Claude <Pijl />
+                    </button>
+                    <button className="btn btn-line btn-sm" type="button" disabled title="Nog niet in de demo">
+                        Pdf
+                    </button>
+                    <button className="btn btn-line btn-sm" type="button" disabled title="Nog niet in de demo">
+                        Klant-pdf
+                    </button>
+                </div>
+            </div>
+
+            {claude && (
+                <div className="claude-panel">
+                    <b>Claude opent met dit rapport</b>
+                    <p className="small">Via de MCP-koppeling leest je eigen Claude het rapport. Claude verandert het cijfer en de bevindingen nooit. Deze koppeling zit nog niet in de demo.</p>
+                </div>
+            )}
+
+            <div className="a-grid">
+                <div className="doek a-score">
+                    <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
+                        Score
+                    </span>
+                    <div className="a-big">
+                        <span role="img" aria-label={complete ? `Score ${total} van 100` : 'Geen totaalscore'}>
+                            <Counter value={complete ? total : null} px={8} tone="glass" />
+                        </span>
+                        <div className="score-label">
+                            <strong>{complete ? label(total) : 'Themascore'}</strong>
+                            <span>{!complete ? "Kies alle thema's voor een totaal" : run.themes.length === 1 ? `Alleen ${name(run.themes[0])} · van 100` : 'van 100 · topsite vanaf 90'}</span>
+                        </div>
+                    </div>
+                    {complete && history.length > 1 ? (
+                        <div className="a-trend">
+                            <div className="a-trend-h">
+                                <span>Laatste {history.length} tests</span>
+                                {previous?.score != null && (
+                                    <span>
+                                        <b>
+                                            {total! - previous.score >= 0 ? '+' : ''}
+                                            {total! - previous.score}
+                                        </b>{' '}
+                                        t.o.v. {day(previous.created_at)}
+                                    </span>
+                                )}
+                            </div>
+                            <Spark hist={history} />
+                        </div>
+                    ) : (
+                        <p className="a-note">Eerste {TYPE[run.type].toLowerCase()} op dit adres. Bij een hertest zie je hier de trend.</p>
+                    )}
+                    <p className="a-note">
+                        {!complete ? '' : run.themes.length === 1 ? `Alleen ${name(run.themes[0])} getest; voor een totaalcijfer kies je alle thema's. ` : `Gemiddelde van ${measured.length} thema's, die allemaal even zwaar wegen. `}
+                        {result.capped ? `${result.blocking} blokkerende fouten, daarom maximaal 69.` : result.blocking ? `${result.blocking} blokkerende fout${result.blocking > 1 ? 'en' : ''}.` : 'Geen blokkerende fouten.'}
+                    </p>
+                </div>
+
+                <div className={'a-themes' + (ti.length ? ' has-sel' : '')}>
+                    {themes.map((t) => {
+                        const s = score(t.key);
+                        const isLow = t === low && measured.length > 1;
+                        const fs = all.filter((f) => f.theme === t.key && openF(f));
+                        if (s == null)
+                            return (
+                                <button key={t.key} className="ttile" type="button" disabled style={{ opacity: 0.5, cursor: 'default' }}>
+                                    <span className="nm">{t.name}</span>
+                                    <span className="row">
+                                        <Counter value={null} px={3} tone="light" on={LIGHT.off} />
+                                        <span className="pips">{t.demo ? 'Niet gekozen' : 'Nog niet in demo'}</span>
+                                    </span>
+                                    <span className="meter">
+                                        <i style={{ width: 0 }} />
+                                    </span>
+                                </button>
+                            );
+
+                        return (
+                            <button key={t.key} className={'ttile' + (isLow ? ' low' : '')} type="button" aria-pressed={ti.includes(t.key)} onClick={() => setTi(toggle(ti, t.key))}>
+                                {isLow && <span className="win">Grootste winst</span>}
+                                <span className="nm">{t.name}</span>
+                                <span className="row">
+                                    <Counter value={s} px={3} tone={isLow ? 'glass' : 'light'} />
+                                    <span className="pips">{fs.length ? fs.map((f, i) => <i key={i} className={'sev ' + f.sev} />) : 'In orde'}</span>
+                                </span>
+                                <span className="meter">
+                                    <i style={{ width: s + '%' }} />
+                                </span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                <div className="card a-work">
+                    <div className="work-h">
+                        <h2>Werklijst</h2>
+                        <span className="small">
+                            {list.length} bevinding{list.length === 1 ? '' : 'en'}
+                            {open !== list.length ? ` · ${open} nog te doen` : ''}
+                            {exGroups.length > 0 && (
+                                <>
+                                    {' · '}
+                                    <a href="#uitgezonderd">{exGroups.length} uitgezonderd</a>
+                                </>
+                            )}
+                        </span>
+                    </div>
+                    <div className="wfilters">
+                        <input type="search" placeholder="Zoek in bevindingen" aria-label="Zoek in bevindingen" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)} />
+                        <details className="msel">
+                            <summary>{!ti.length ? "Alle thema's" : ti.length === 1 ? name(ti[0]) : ti.length + " thema's"}</summary>
+                            <div className="msel-pop" role="group" aria-label="Thema's">
+                                {measured.map((t) => (
+                                    <label key={t.key}>
+                                        <input type="checkbox" checked={ti.includes(t.key)} onChange={() => setTi(toggle(ti, t.key))} />
+                                        <b className="nm">{t.name}</b>
+                                        <span>{all.filter((f) => f.theme === t.key && openF(f)).length || ''}</span>
+                                    </label>
+                                ))}
+                                <label className="msel-all">
+                                    <button type="button" className="linkbtn" onClick={() => setTi([])}>
+                                        Alle thema's tonen
+                                    </button>
+                                </label>
+                            </div>
+                        </details>
+                        <div className="seg" role="group" aria-label="Status">
+                            {(['', 'nieuw', 'open', 'opgelost'] as const).map((v) => (
+                                <button key={v} type="button" aria-pressed={st === v} onClick={() => setSt(v)}>
+                                    {v ? STN[v] : 'Alle'}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="sevf" role="group" aria-label="Ernst">
+                            {sevs.map((s) => (
+                                <button key={s} type="button" aria-pressed={sev.includes(s)} onClick={() => setSev(toggle(sev, s))}>
+                                    <i className={'sev ' + s} />
+                                    {SEV[s]} <span>{all.filter((f) => f.sev === s && openF(f)).length}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="active-f">
+                        {active.length ? (
+                            <>
+                                {active.map(([k, l, rm]) => (
+                                    <button key={k} type="button" className="chip-x" onClick={rm}>
+                                        {l} <span aria-hidden="true">×</span>
+                                    </button>
+                                ))}
+                                <button type="button" className="linkbtn" onClick={clearAll}>
+                                    Wis alles
+                                </button>
+                            </>
+                        ) : (
+                            <span className="small">Gesorteerd op ernst. Klik een thema of een getal om te filteren.</span>
+                        )}
+                    </div>
+                    <div>
+                        {list.map((f) => (
+                            <FRow key={f.theme + f.id + f.title + f.st} f={f} theme={name(f.theme)} runId={run.id} site={host(run.url)} onExcluded={() => setToast({ title: f.title, key: f.theme + '|' + f.id, after: maxId })} />
+                        ))}
+                        {!list.length && (
+                            <p className="empty-w">
+                                Geen bevindingen met deze filters.{' '}
+                                <button type="button" className="linkbtn" onClick={clearAll}>
+                                    Wis filters
+                                </button>
+                            </p>
+                        )}
+                    </div>
+                    {exGroups.length > 0 && (
+                        <div className="wl-ex" id="uitgezonderd">
+                            <h3>
+                                Uitgezonderd <span>{exGroups.length}</span>
+                            </h3>
+                            <p className="small">Klopt zo op {host(run.url)}. Telt niet mee in de score, ook niet bij volgende tests.</p>
+                            {exGroups.map((g) => (
+                                <div key={g.key} className="frow ex">
+                                    <span className="stripe" />
+                                    <div className="fbody">
+                                        <b>{g.title}</b>
+                                        <span className="fwhere">
+                                            {name(g.theme)} · {g.paths.includes(null) ? "alle pagina's" : g.paths.join(', ')}
+                                        </span>
+                                        {g.reden && <span className="ex-reden">"{g.reden}"</span>}
+                                    </div>
+                                    <div className="fside">
+                                        <span className="tag ex">Klopt zo</span>
+                                        <button type="button" className="linkbtn" onClick={() => undo(g.ids)}>
+                                            Toch meetellen
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                <div className="a-side">
+                    <div className="card">
+                        <div className="side-h">
+                            <h3>Sinds vorige test</h3>
+                            {previous ? (
+                                <Link className="more" href={`/tests/${previous.id}`}>
+                                    {day(previous.created_at)} · {previous.score ?? '–'} <Pijl />
+                                </Link>
+                            ) : (
+                                <span className="small">Eerste test</span>
+                            )}
+                        </div>
+                        {previous ? (
+                            <div className="diff3">
+                                {(
+                                    [
+                                        ['opgelost', 'Opgelost', '#2f7a4f'],
+                                        ['nieuw', 'Nieuw', '#141210'],
+                                        ['open', 'Nog open', '#a9291e'],
+                                    ] as [St, string, string][]
+                                ).map(([k, l, c]) => (
+                                    <button key={k} type="button" aria-pressed={st === k} onClick={() => setSt(st === k ? '' : k)}>
+                                        <Dots value={cnt(k)} px={4} on={c} off="#e2d3c8" />
+                                        <span>{l}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className="small">Test dit adres later opnieuw met dezelfde soort test. Dan zie je hier wat is opgelost, wat nieuw is en wat nog open staat.</p>
+                        )}
+                        <History earlier={earlier} previousId={previous?.id} themes={themes} />
+                    </div>
+                    {lh && <Speed mobile={lh.mobile ?? lh} desktop={lh.desktop} page={path(run.pages?.[0]?.url ?? run.url)} />}
+                    <div className="card">
+                        <div className="side-h">
+                            <h3>Goed om te weten</h3>
+                        </div>
+                        <ul className="note-list">
+                            <li>
+                                <b>Toegankelijkheid</b> is geen officiële keuring. De computer vindt maar een deel van de fouten.
+                            </li>
+                            <li>
+                                <b>{result.checked} checks</b> op {pageCount} pagina{pageCount === 1 ? '' : "'s"}.
+                            </li>
+                        </ul>
+                    </div>
+                    <div className="card">
+                        <div className="side-h">
+                            <h3>Telt niet mee</h3>
+                        </div>
+                        <ul className="note-list">
+                            <li>
+                                <b>Nog niet in de demo:</b> Ontwerp (Studio), Bruikbaar voor AI-agents, Firefox en WebKit.
+                            </li>
+                            {run.noindex && (
+                                <li>
+                                    <b>Vindbaar in Google:</b> noindex telt niet mee, want deze site hoort niet vindbaar te zijn.
+                                </li>
+                            )}
+                        </ul>
+                        {exGroups.length > 0 && (
+                            <p className="small uitz-link">
+                                <b>Uitgezonderd:</b> {exGroups.length} bevinding{exGroups.length === 1 ? '' : 'en'} op {host(run.url)} klopt zo. <a href="#uitgezonderd">Bekijk in de werklijst</a>
+                            </p>
+                        )}
+                    </div>
+                    <Spelling list={spelling} woorden={woorden} onOk={opLijst} onUndo={undo} />
+                </div>
+            </div>
+
+            {toast && (
+                <div className="toast" role="status">
+                    <span>
+                        <b>{toast.title}</b> {toast.msg ?? 'telt niet meer mee.'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            const ids = alleUitz.filter((u) => u.id > toast.after && u.theme + '|' + u.check_id === toast.key).map((u) => u.id);
+                            if (ids.length) undo(ids);
+                            setToast(null);
+                        }}
+                    >
+                        Ongedaan maken
+                    </button>
+                    <button type="button" className="toast-x" aria-label="Sluiten" onClick={() => setToast(null)}>
+                        <svg viewBox="0 0 14 14" width="12" height="12" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                    </button>
+                </div>
+            )}
+            <PagesStage pages={run.pages ?? []} findings={all} shotBase={shotBase} withShots />
+        </>
+    );
+}
+
+const SPEED: { k: keyof Lh; name: string; what: string; norm: number; fmt: (v: number) => string; normTxt: string }[] = [
+    { k: 'lcp', name: 'LCP', what: 'Grootste element in beeld', norm: 2500, fmt: (v) => (v / 1000).toFixed(1).replace('.', ',') + ' s', normTxt: '2,5 s' },
+    { k: 'cls', name: 'CLS', what: 'Verspringen tijdens laden', norm: 0.1, fmt: (v) => v.toFixed(2).replace('.', ','), normTxt: '0,1' },
+    { k: 'tbt', name: 'TBT', what: 'Pagina reageert niet', norm: 200, fmt: (v) => Math.round(v) + ' ms', normTxt: '200 ms' },
+    { k: 'fcp', name: 'FCP', what: 'Eerste inhoud in beeld', norm: 1800, fmt: (v) => (v / 1000).toFixed(1).replace('.', ',') + ' s', normTxt: '1,8 s' },
+];
+const band = (s: number) => (s >= 90 ? 'ok' : s >= 50 ? 'mid' : 'bad');
+
+/** Snelheid: Lighthouse-score per apparaat en per meting een normlijn (norm in het midden). */
+function Speed({ mobile, desktop, page }: { mobile: Lh; desktop?: Lh; page: string }) {
+    // Schaal 0 .. 2× de norm; de norm staat dus precies in het midden. Verder dan 2× plakt tegen de rand.
+    const pos = (v: number, norm: number) => Math.max(3, Math.min(97, (v / (norm * 2)) * 100));
+
+    return (
+        <div className="card speed">
+            <div className="side-h">
+                <h3>Snelheid</h3>
+                <span className="small">Lighthouse · {page}</span>
+            </div>
+            <div className="sp-devs">
+                {(
+                    [
+                        ['Mobiel', mobile, 'Trage telefoon, 4G'],
+                        ['Desktop', desktop, 'Snelle computer'],
+                    ] as [string, Lh | undefined, string][]
+                ).map(([n, x, sub]) => (
+                    <div key={n} className={'sp-dev ' + (x ? band(x.score) : 'na')}>
+                        <span className="sp-lbl">
+                            <i className={'sp-key ' + n.toLowerCase()} aria-hidden="true" />
+                            {n}
+                        </span>
+                        {x ? <Counter value={x.score} px={3} tone="light" on="currentColor" /> : <span className="small">Niet gemeten</span>}
+                        <span className="sp-sub">{sub}</span>
+                    </div>
+                ))}
+            </div>
+            <ul className="sp-rows">
+                {SPEED.map((m) => {
+                    const mv = mobile[m.k];
+                    const dv = desktop?.[m.k];
+
+                    return (
+                        <li key={m.k}>
+                            <div className="sp-row-h">
+                                <span>
+                                    <b>{m.name}</b> {m.what}
+                                </span>
+                                <span className="sp-vals">
+                                    <span className={mv <= m.norm ? 'ok' : 'bad'}>{m.fmt(mv)}</span>
+                                    {dv != null && <span className={dv <= m.norm ? 'ok' : 'bad'}>{m.fmt(dv)}</span>}
+                                </span>
+                            </div>
+                            <div className="sp-track" role="img" aria-label={`${m.name}: mobiel ${m.fmt(mv)}${dv != null ? `, desktop ${m.fmt(dv)}` : ''}, norm ${m.normTxt}`}>
+                                <span className="sp-norm">
+                                    <em>{m.normTxt}</em>
+                                </span>
+                                {dv != null && <i className="sp-dot desktop" style={{ '--x': pos(dv, m.norm) + '%' } as React.CSSProperties} />}
+                                <i className="sp-dot mobiel" style={{ '--x': pos(mv, m.norm) + '%' } as React.CSSProperties} />
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+            <p className="sp-foot">
+                <span>
+                    <i className="sp-key mobiel" /> mobiel
+                </span>
+                <span>
+                    <i className="sp-key desktop" /> desktop
+                </span>
+                <span>Links van de streep haalt de norm van Google. Gemeten in een test, niet bij echte bezoekers.</span>
+            </p>
+        </div>
+    );
+}
+
+const HIST_MAX = 5;
+
+/** Eerdere tests op deze site: de nieuwste vijf, de rest in een venster. */
+function History({ earlier, previousId, themes }: { earlier: Earlier[]; previousId?: number; themes: Theme[] }) {
+    const dlg = useRef<HTMLDialogElement>(null);
+    const list = (items: Earlier[]) => (
+        <ol>
+            {items.map((e) => (
+                <li key={e.id}>
+                    <Link href={`/tests/${e.id}`} className={e.id === previousId ? 'is-prev' : ''}>
+                        <span className="h-score">{e.status === 'klaar' ? <Counter value={e.score} px={2} tone="light" /> : <em>{e.status}</em>}</span>
+                        <span className="h-meta">
+                            <b>
+                                {longDay(e.created_at)} · {time(e.created_at)}
+                            </b>
+                            <span>
+                                {TYPE[e.type]} · {themesLabel(e.themes, themes)}
+                                {e.id === previousId ? ' · vergeleken' : ''}
+                            </span>
+                        </span>
+                        <Pijl />
+                    </Link>
+                </li>
+            ))}
+        </ol>
+    );
+
+    return (
+        <div className="hist">
+            <span className="kicker">Eerdere tests op deze site</span>
+            {earlier.length ? list(earlier.slice(0, HIST_MAX)) : <p className="small">Nog geen eerdere tests.</p>}
+            {earlier.length > HIST_MAX && (
+                <>
+                    <button type="button" className="hist-more" onClick={() => dlg.current?.showModal()}>
+                        Alle {earlier.length} eerdere tests <Pijl />
+                    </button>
+                    <dialog ref={dlg} className="hist-dlg" aria-labelledby="hist-dlg-h" onClick={(e) => e.target === dlg.current && dlg.current.close()}>
+                        <div className="hist-dlg-h">
+                            <h2 id="hist-dlg-h">Eerdere tests op deze site</h2>
+                            <span className="small">{earlier.length} tests, nieuwste eerst</span>
+                            <button type="button" className="lb-x" aria-label="Sluiten" onClick={() => dlg.current?.close()}>
+                                <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+                            </button>
+                        </div>
+                        <div className="hist">{list(earlier)}</div>
+                    </dialog>
+                </>
+            )}
+        </div>
+    );
+}
+
+function FRow({ f, theme, runId, site, onExcluded }: { f: Finding; theme: string; runId: number; site: string; onExcluded: () => void }) {
+    const paths = f.pages.map((p) => path(p.url));
+    const where = f.pages.length > 3 ? `${f.pages.length} pagina's` : paths.join(', ');
+    const first = f.pages.find((p) => p.detail)?.detail;
+    const [ex, setEx] = useState(false);
+    const [scope, setScope] = useState<'hier' | 'alles'>('hier');
+    const [reden, setReden] = useState('');
+    const [busy, setBusy] = useState(false);
+    const save = () =>
+        router.post(
+            `/tests/${runId}/uitzonderingen`,
+            { theme: f.theme, check_id: f.id, title: f.title, paths: scope === 'alles' ? [] : paths, reden },
+            { preserveScroll: true, onStart: () => setBusy(true), onFinish: () => setBusy(false), onSuccess: onExcluded },
+        );
+
+    return (
+        <div className={'frow ' + f.st}>
+            <span className={'stripe ' + f.sev} />
+            <div className="fbody">
+                <b>{f.title}</b>
+                <span className="fwhere">
+                    {theme} · {where}
+                    {first && f.pages.length === 1 ? ` · ${first.split('\n')[0].slice(0, 90)}` : ''}
+                </span>
+                {f.st !== 'opgelost' && (
+                    <div className="f-acts">
+                        <details>
+                            <summary>Zo los je het op</summary>
+                            {f.fix &&
+                                (f.fix.startsWith('http') ? (
+                                    <p>
+                                        <a href={f.fix} target="_blank" rel="noreferrer">
+                                            Uitleg en oplossing bij Deque (axe)
+                                        </a>
+                                    </p>
+                                ) : (
+                                    <p>{f.fix}</p>
+                                ))}
+                            <ul className="where">
+                                {f.pages.map((p, i) => (
+                                    <li key={i}>
+                                        {path(p.url)}
+                                        {p.detail && <code>{p.detail}</code>}
+                                    </li>
+                                ))}
+                            </ul>
+                        </details>
+                        {!ex && (
+                            <button type="button" className="f-ex-btn" onClick={() => setEx(true)}>
+                                Klopt zo
+                            </button>
+                        )}
+                    </div>
+                )}
+                {ex && (
+                    <form
+                        className="f-ex"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            save();
+                        }}
+                    >
+                        <b>Dit is op {site} geen fout</b>
+                        <span className="small">Telt dan niet meer mee in de score en staat niet meer in de werklijst, ook niet bij volgende tests.</span>
+                        <div className="f-ex-scope" role="radiogroup" aria-label="Waar geldt dit?">
+                            <label>
+                                <input type="radio" name={`sc-${f.theme}-${f.id}`} checked={scope === 'hier'} onChange={() => setScope('hier')} />
+                                <span>{paths.length === 1 ? `Alleen op ${paths[0]}` : `Op deze ${paths.length} pagina's`}</span>
+                            </label>
+                            <label>
+                                <input type="radio" name={`sc-${f.theme}-${f.id}`} checked={scope === 'alles'} onChange={() => setScope('alles')} />
+                                <span>Op alle pagina's van {site}</span>
+                            </label>
+                        </div>
+                        <input type="text" maxLength={300} placeholder="Waarom? Bijvoorbeeld: inlogpagina hoort niet in Google" aria-label="Reden" value={reden} onChange={(e) => setReden(e.target.value)} />
+                        <div className="f-ex-btns">
+                            <button type="submit" className="btn btn-sm btn-dark" disabled={busy}>
+                                Telt niet meer mee
+                            </button>
+                            <button type="button" className="linkbtn" onClick={() => setEx(false)}>
+                                Annuleren
+                            </button>
+                        </div>
+                    </form>
+                )}
+            </div>
+            <div className="fside">
+                <span className={'tag ' + f.sev}>{SEV[f.sev]}</span>
+                {f.st === 'nieuw' && <span className="tag nieuw">Nieuw</span>}
+                {f.st === 'opgelost' && <span className="tag ok">Opgelost</span>}
+            </div>
+        </div>
+    );
+}
+
+// Mogelijke spelfouten: telt niet mee, wel om op te lossen. "Klopt" zet het woord op de woordenlijst van de site.
+function Spelling({ list, woorden, onOk, onUndo }: { list: Spel[]; woorden: Uitz[]; onOk: (w: string) => void; onUndo: (ids: number[]) => void }) {
+    const [all, setAll] = useState(false);
+    if (!list.length && !woorden.length) return null;
+    const shown = all ? list : list.slice(0, 5);
+    const mark = (zin: string, w: string) => {
+        const i = zin.indexOf(w);
+
+        return i < 0 ? (
+            zin
+        ) : (
+            <>
+                {zin.slice(0, i)}
+                <mark>{w}</mark>
+                {zin.slice(i + w.length)}
+            </>
+        );
+    };
+
+    return (
+        <div className="card spel">
+            <div className="side-h">
+                <h3>Mogelijke spelfouten</h3>
+                <span className="small">telt niet mee</span>
+            </div>
+            {list.length ? (
+                <ul className="spel-list">
+                    {shown.map((s) => (
+                        <li key={s.word}>
+                            <div className="spel-w">
+                                <b>{s.word}</b>
+                                {s.suggest[0] && (
+                                    <span className="small">
+                                        bedoel je <i>{s.suggest[0]}</i>?
+                                    </span>
+                                )}
+                                <button type="button" className="linkbtn" onClick={() => onOk(s.word)} title="Op de woordenlijst van deze site">
+                                    Klopt
+                                </button>
+                            </div>
+                            <p className="spel-zin">"{mark(s.pages[0].zin, s.word)}"</p>
+                            <span className="fwhere">{[...new Set(s.pages.map((p) => path(p.url)))].join(', ')}</span>
+                        </li>
+                    ))}
+                </ul>
+            ) : (
+                <p className="small">Geen mogelijke spelfouten gevonden.</p>
+            )}
+            {list.length > 5 && (
+                <button type="button" className="hist-more" onClick={() => setAll(!all)}>
+                    {all ? 'Minder tonen' : `Alle ${list.length} woorden`}
+                </button>
+            )}
+            {woorden.length > 0 && (
+                <details className="spel-wl">
+                    <summary>Woordenlijst van deze site ({woorden.length})</summary>
+                    <div className="spel-chips">
+                        {woorden.map((u) => (
+                            <button key={u.id} type="button" className="chip-x" onClick={() => onUndo([u.id])} aria-label={`${u.title} van de woordenlijst halen`}>
+                                {u.title} <span aria-hidden="true">×</span>
+                            </button>
+                        ))}
+                    </div>
+                </details>
+            )}
+        </div>
+    );
+}

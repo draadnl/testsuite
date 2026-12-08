@@ -1,0 +1,41 @@
+<?php
+
+use App\Support\Score;
+
+$all = array_values(array_diff(array_keys(Score::THEMES), Score::NOT_IN_DEMO));
+$c = fn ($theme, $sev, $pass, $id = 'x') => ['theme' => $theme, 'id' => $id, 'title' => $id, 'sev' => $sev, 'pass' => $pass, 'where' => '/', 'detail' => null, 'fix' => null];
+
+it('weegt checks op ernst', function () use ($c) {
+    // geslaagd hoog (5) + gezakt middel (2) => 5/7 = 71
+    $r = Score::calculate([$c('werking', 'hoog', true), $c('werking', 'middel', false)], ['werking', 'google']);
+    expect($r['themes']['werking'])->toBe(71)->and($r['total'])->toBeNull();
+});
+
+it('geeft alleen een totaal bij alle thema\'s en kapt af op 69 bij drie kritieke fouten', function () use ($c, $all) {
+    $checks = array_map(fn ($t) => $c($t, 'laag', true), $all);
+    expect(Score::calculate($checks, $all)['total'])->toBe(100);
+
+    $checks[] = $c('werking', 'kritiek', false, 'a');
+    $checks[] = $c('werking', 'kritiek', false, 'b');
+    $checks[] = $c('google', 'kritiek', false, 'c');
+    $r = Score::calculate($checks, $all);
+    expect($r['total'])->toBe(69)->and($r['capped'])->toBeTrue()->and($r['blocking'])->toBe(3);
+});
+
+it('gebruikt de themascore als totaal bij één thema', function () {
+    $checks = [
+        ['theme' => 'snelheid', 'id' => 'a', 'title' => 'A', 'sev' => 'hoog', 'pass' => true, 'where' => 'https://x.nl', 'detail' => null, 'fix' => null],
+        ['theme' => 'snelheid', 'id' => 'b', 'title' => 'B', 'sev' => 'hoog', 'pass' => false, 'where' => 'https://x.nl', 'detail' => null, 'fix' => null],
+    ];
+    expect(App\Support\Score::calculate($checks, ['snelheid'])['total'])->toBe(50);
+});
+
+it('laat uitgezonderde checks weg, per pagina of voor de hele site', function () use ($c) {
+    $login = [...$c('google', 'kritiek', false, 'noindex'), 'where' => 'https://x.nl/login/'];
+    $home = [...$c('google', 'kritiek', false, 'noindex'), 'where' => 'https://x.nl/'];
+    $hier = new App\Models\Uitzondering(['theme' => 'google', 'check_id' => 'noindex', 'path' => '/login']);
+    $overal = new App\Models\Uitzondering(['theme' => 'google', 'check_id' => 'noindex', 'path' => null]);
+
+    expect(App\Models\Uitzondering::filterChecks([$login, $home], collect([$hier])))->toBe([$home])
+        ->and(App\Models\Uitzondering::filterChecks([$login, $home], collect([$overal])))->toBe([]);
+});

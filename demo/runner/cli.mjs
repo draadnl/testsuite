@@ -1,0 +1,351 @@
+// Draad Testsuite runner (demo).
+// In:  JSON op stdin {url, type: "pagina"|"steekproef", themes: [...], maxPages, outDir}
+// Uit: één JSON-regel per gebeurtenis op stdout: {ev:"phase"|"page"|"done"|"error", ...}
+import { chromium } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { connect } from 'node:tls';
+import { resolveTxt } from 'node:dns/promises';
+
+const emit = (o) => process.stdout.write(JSON.stringify(o) + '\n');
+const input = JSON.parse(await new Promise((r) => { let s = ''; process.stdin.on('data', (d) => (s += d)); process.stdin.on('end', () => r(s)); }));
+const want = (t) => !input.themes?.length || input.themes.includes(t);
+const checks = [];
+const add = (theme, id, title, sev, pass, where = null, detail = null, fix = null) => checks.push({ theme, id, title, sev, pass: !!pass, where, detail, fix });
+
+// ponytail: kleine vaste lijst; in de echte versie de Disconnect-lijst.
+const TRACKERS = ['google-analytics.com', 'googletagmanager.com', 'doubleclick.net', 'facebook.net', 'facebook.com/tr', 'hotjar.com', 'clarity.ms', 'linkedin.com/px', 'snap.licdn.com', 'tiktok.com', 'hubspot.com'];
+const AI_BOTS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot'];
+const UA = 'DraadTestsuite/0.1 (+https://test.draad.nl)';
+
+async function get(url, opts = {}) {
+  try {
+    const r = await fetch(url, { redirect: opts.redirect ?? 'follow', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15000), method: opts.method ?? 'GET' });
+    return { ok: r.ok, status: r.status, headers: r.headers, url: r.url, text: opts.method === 'HEAD' ? '' : await r.text() };
+  } catch (e) { return { ok: false, status: 0, error: String(e.message || e) }; }
+}
+
+// Mogelijke spelfouten (telt niet mee in de score). ponytail: Nederlands woordenboek (hunspell) plus
+// een simpele samenstellingsregel; namen (hoofdletter), afkortingen en woorden zonder suggestie
+// slaan we over om ruis te beperken. Echte versie: woordenlijst per site, ook andere talen.
+// Engelse vakwoorden (stack, headless, developers) zijn op Nederlandse sites gewoon; die tellen als goed.
+let speller, english;
+async function spelling(text) {
+  if (!speller) { const [{ default: nspell }, { default: nl }, { default: en }] = await Promise.all([import('nspell'), import('dictionary-nl'), import('dictionary-en')]); speller = nspell(nl); english = nspell(en); }
+  const ok = (w) => speller.correct(w) || speller.correct(w.toLowerCase()) || english.correct(w.replace(/'s$/, ''));
+  const compound = (w, depth = 0) => {
+    for (let i = 3; i <= w.length - 3; i++) {
+      const a = w.slice(0, i), rest = w.slice(i);
+      for (const b of [rest, rest.replace(/^s/, ''), rest.replace(/^e?n?/, '')]) if (ok(a) && b.length >= 3 && (ok(b) || (depth < 1 && compound(b, depth + 1)))) return true;
+    }
+    return false;
+  };
+  const out = new Map();
+  for (const zin of text.split(/(?<=[.!?])\s+|\n+/)) {
+    for (const [w] of zin.matchAll(/(?<![\p{L}\d@./-])\p{Ll}[\p{Ll}'-]{3,}(?![\p{L}\d@/]|\.\p{L})/gu)) {
+      if (out.has(w) || w.split('-').every((p) => p.length < 2 || ok(p) || compound(p))) continue;
+      const sug = speller.suggest(w);
+      if (sug.length) out.set(w, { word: w, suggest: sug.slice(0, 3), zin: zin.trim().slice(0, 160) });
+    }
+    if (out.size >= 25) break;
+  }
+  return [...out.values()];
+}
+
+// TLS-handdruk; met version alleen die ene versie (om te zien of oude versies nog werken).
+function tlsInfo(host, version) {
+  return new Promise((res) => {
+    const s = connect({ host, port: 443, servername: host, rejectUnauthorized: false, timeout: 10000, ...(version ? { minVersion: version, maxVersion: version, ciphers: 'DEFAULT@SECLEVEL=0' } : {}) }, () => {
+      const c = s.getPeerCertificate();
+      res({ ok: true, protocol: s.getProtocol(), authorized: s.authorized, authError: String(s.authorizationError || ''), validTo: c?.valid_to });
+      s.end();
+    });
+    s.on('error', (e) => res({ ok: false, error: String(e.message || e) }));
+    s.on('timeout', () => { s.destroy(); res({ ok: false, error: 'Geen antwoord op poort 443' }); });
+  });
+}
+
+// Schermafbeelding van de hele pagina zoals een bezoeker hem ziet: scherm voor scherm scrollen,
+// per positie een foto, daarna aan elkaar plakken. Werkt ook bij scroll-animaties die weer
+// verdwijnen als ze uit beeld gaan (dat mist page.screenshot({fullPage})).
+// Vooraf: álle sticky elementen terug in de normale stroom (anders staat een vastgeplakte kop op
+// elke strook) en hun "aanloop" ingeklapt: een ouder die veel hoger is dan het sticky kind is alleen
+// scrollruimte voor een vastgepinde sectie en zou anders een lege vlakte geven.
+// Na het eerste scherm: vaste elementen lager dan 60% van het scherm (header, cookiebanner,
+// chatknop) verborgen. ponytail: max 30.000 px hoog (canvaslimiet); een vastgepinde sectie toont
+// alleen zijn beginstand (bij draad.nl: de eerste kaart van de horizontale strook).
+async function capture(p, file, quality = 72) {
+  const { width: vw, height: vh } = p.viewportSize();
+  await p.evaluate(() => {
+    for (const el of document.querySelectorAll('body *')) {
+      if (getComputedStyle(el).position !== 'sticky') continue;
+      el.dataset.tsHidden = 'p';
+      el.style.setProperty('position', 'relative', 'important');
+      const par = el.parentElement, ph = par.getBoundingClientRect().height, eh = el.getBoundingClientRect().height;
+      if (ph > eh * 1.5 && ph > innerHeight * 1.5) {
+        par.dataset.tsRunway = '1';
+        par.style.setProperty('height', 'auto', 'important');
+        par.style.setProperty('min-height', '0', 'important');
+      }
+    }
+  });
+  const total = Math.min(await p.evaluate(() => document.documentElement.scrollHeight), 30000);
+  const tiles = [];
+  for (let y = 0; y < total; y += vh) {
+    await p.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), y);
+    await p.waitForTimeout(tiles.length ? 450 : 200);
+    const at = await p.evaluate(() => window.scrollY);
+    tiles.push({ y: at, data: (await p.screenshot({ type: 'png' })).toString('base64') });
+    if (tiles.length === 1) await p.evaluate((vh) => {
+      for (const el of document.querySelectorAll('body *')) {
+        const s = getComputedStyle(el);
+        const h = el.getBoundingClientRect().height;
+        if (s.position === 'fixed' && h < vh * 0.6) { el.dataset.tsHidden = 'v'; el.style.setProperty('visibility', 'hidden', 'important'); }
+      }
+    }, vh);
+    if (at + vh >= total) break;
+  }
+  await p.evaluate(() => {
+    document.querySelectorAll('[data-ts-hidden]').forEach((el) => { el.style.removeProperty(el.dataset.tsHidden === 'v' ? 'visibility' : 'position'); delete el.dataset.tsHidden; });
+    document.querySelectorAll('[data-ts-runway]').forEach((el) => { el.style.removeProperty('height'); el.style.removeProperty('min-height'); delete el.dataset.tsRunway; });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  const c = await p.context().newPage();
+  const jpg = await c.evaluate(async ({ tiles, w, h, q }) => {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d');
+    for (const t of tiles) { const im = new Image(); im.src = 'data:image/png;base64,' + t.data; await im.decode(); g.drawImage(im, 0, t.y); }
+    return cv.toDataURL('image/jpeg', q).split(',')[1];
+  }, { tiles, w: vw, h: Math.min(total, tiles.at(-1).y + vh), q: quality / 100 });
+  await c.close();
+  await writeFile(file, Buffer.from(jpg, 'base64'));
+}
+
+// Beweegt er nog iets terwijl de bezoeker "verminder beweging" aan heeft? Scrolt de pagina door en
+// telt (1) elementen waarvan JavaScript de transform/opacity steeds aanpast (scroll-animaties,
+// vastgeplakte zijwaartse secties), (2) lopende CSS- of Web-animaties langer dan 100 ms (tickers) en
+// (3) CSS-animaties die aan het scrollen hangen (animation-timeline).
+// ponytail: canvas/WebGL-beweging ziet dit niet; elementen kleiner dan 100×40 tellen niet mee.
+async function motion(p) {
+  return p.evaluate(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const big = (el) => { const r = el.getBoundingClientRect(); return r.width >= 100 && r.height >= 40; };
+    const name = (el) => el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '');
+    const scroll = new Map(), anim = new Set();
+    const obs = new MutationObserver((ms) => {
+      for (const m of ms) {
+        const now = m.target.getAttribute('style') || '';
+        if (m.oldValue !== now && /transform|translate|opacity/.test((m.oldValue || '') + now) && big(m.target)) scroll.set(m.target, (scroll.get(m.target) || 0) + 1);
+      }
+    });
+    obs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['style'], attributeOldValue: true });
+    const look = () => { for (const a of document.getAnimations()) { const t = a.effect?.target; const d = a.effect?.getTiming().duration; if (a.playState === 'running' && t && big(t) && (d === Infinity || +d > 100 || (a.timeline && a.timeline !== document.timeline))) anim.add(name(t)); } };
+    look();
+    for (let i = 0; i < 60 && scrollY + innerHeight < document.documentElement.scrollHeight; i++) { scrollBy(0, innerHeight * 0.5); await wait(250); look(); }
+    obs.disconnect();
+    scrollTo(0, 0);
+    const moving = [...scroll].filter(([, n]) => n >= 3).map(([el]) => name(el));
+    return [...new Set([...moving, ...anim])];
+  });
+}
+
+try {
+  const start = new URL(input.url);
+  await mkdir(input.outDir, { recursive: true });
+  const browser = await chromium.launch();
+  // Altijd met "verminder beweging": animaties zijn dan voorspelbaar en sites die het respecteren
+  // tonen alles meteen. Of een site het respecteert, meet motion() hieronder.
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  const page = await ctx.newPage();
+
+  // 1. Pagina's kiezen
+  emit({ ev: 'phase', key: 'kiezen' });
+  let pages = [start.href];
+  for (const x of input.extra || []) { try { const u = new URL(x, start.origin); if (u.host === start.host && !pages.includes(u.href)) pages.push(u.href); } catch {} }
+  if (input.type === 'steekproef') {
+    await page.goto(start.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    const links = await page.$$eval('a[href]', (as) => as.map((a) => a.href));
+    const seen = new Set(pages.map((u) => { const x = new URL(u); return x.origin + x.pathname; }));
+    for (const l of links) {
+      try {
+        const u = new URL(l);
+        if (u.host !== start.host || /\.(pdf|jpe?g|png|zip|docx?|xlsx?)$/i.test(u.pathname)) continue;
+        const k = u.origin + u.pathname;
+        if (seen.has(k)) continue;
+        seen.add(k); pages.push(k);
+      } catch {}
+      if (pages.length >= (input.maxPages || 10)) break;
+    }
+  }
+  emit({ ev: 'pages', pages });
+
+  // 2. Sitebrede checks (één keer)
+  emit({ ev: 'phase', key: 'site' });
+  const home = await get(start.href);
+  const robots = await get(start.origin + '/robots.txt');
+  if (want('veiligheid')) {
+    const http = await get(start.href.replace(/^https:/, 'http:'), { redirect: 'manual' });
+    add('veiligheid', 'https', 'Site draait op https', 'kritiek', start.protocol === 'https:', start.href, null, 'Zet een certificaat op de site, bijvoorbeeld via Let\'s Encrypt.');
+    add('veiligheid', 'https-redirect', 'http stuurt door naar https', 'hoog', http.status >= 300 && http.status < 400 && (http.headers?.get('location') || '').startsWith('https:'), start.href, `http gaf status ${http.status || 'geen antwoord'}`, 'Stuur alle http-verzoeken met een 301 door naar https.');
+    // Eigen checks in plaats van internet.nl. ponytail: geen DNSSEC (Node ziet de AD-vlag niet) en
+    // geen volledige cipher-lijst; daarvoor in de echte versie testssl.sh in de worker.
+    if (start.protocol === 'https:') {
+      const t = await tlsInfo(start.hostname);
+      const old = [];
+      for (const v of ['TLSv1', 'TLSv1.1']) if ((await tlsInfo(start.hostname, v)).ok) old.push(v.replace('TLSv', 'TLS '));
+      add('veiligheid', 'tls-modern', 'Alleen TLS 1.2 en 1.3', 'hoog', t.ok && !old.length, start.origin, t.ok ? `Verbinding via ${t.protocol}${old.length ? '; ook ' + old.join(' en ') + ' werkt nog' : ''}` : t.error, 'Zet TLS 1.0 en 1.1 uit in de webserver.');
+      const days = t.validTo ? Math.floor((new Date(t.validTo) - Date.now()) / 864e5) : -1;
+      add('veiligheid', 'cert', 'Certificaat is geldig en nog minstens 14 dagen houdbaar', 'kritiek', t.ok && t.authorized && days >= 14, start.origin, t.ok ? `${t.authorized ? 'Geldig' : 'Niet vertrouwd: ' + t.authError}, verloopt over ${days} dagen` : t.error, 'Vernieuw het certificaat en zet automatisch verlengen aan.');
+    }
+    const txt = async (n) => { try { return (await resolveTxt(n)).map((r) => r.join('')); } catch { return []; } };
+    const domain = start.hostname.replace(/^www\./, '');
+    const spf = (await txt(domain)).find((r) => /^v=spf1/i.test(r));
+    const dmarc = (await txt('_dmarc.' + domain)).find((r) => /^v=DMARC1/i.test(r));
+    add('veiligheid', 'spf', 'SPF-record voor mail', 'middel', !!spf, domain, spf || 'Geen SPF-record', 'Zet een SPF-record in de DNS met de servers die namens het domein mailen.');
+    add('veiligheid', 'dmarc', 'DMARC-beleid voor mail', 'middel', !!dmarc && !/(^|;)\s*p=none/i.test(dmarc), domain, dmarc || 'Geen DMARC-record', 'Zet een DMARC-record met p=quarantine of p=reject, zodat niemand namens het domein kan mailen.');
+    const h = home.headers || new Headers();
+    add('veiligheid', 'hsts', 'Strict-Transport-Security staat aan', 'hoog', h.has('strict-transport-security'), start.href, null, 'Voeg de header Strict-Transport-Security toe met max-age van minstens een half jaar.');
+    add('veiligheid', 'csp', 'Content-Security-Policy is ingesteld', 'middel', h.has('content-security-policy'), start.href, null, 'Stel een Content-Security-Policy in. Begin met report-only om niets te breken.');
+    add('veiligheid', 'nosniff', 'X-Content-Type-Options: nosniff', 'laag', (h.get('x-content-type-options') || '').includes('nosniff'), start.href, null, 'Voeg de header X-Content-Type-Options: nosniff toe.');
+    add('veiligheid', 'referrer', 'Referrer-Policy is ingesteld', 'laag', h.has('referrer-policy'), start.href, null, 'Voeg Referrer-Policy: strict-origin-when-cross-origin toe.');
+  }
+  if (want('google')) {
+    add('google', 'robots', 'robots.txt bestaat', 'middel', robots.ok, start.origin + '/robots.txt', null, 'Zet een robots.txt in de hoofdmap met een verwijzing naar de sitemap.');
+    const sm = (robots.text?.match(/^sitemap:\s*(\S+)/im) || [])[1] || start.origin + '/sitemap.xml';
+    const smr = await get(sm);
+    add('google', 'sitemap', 'Er is een sitemap', 'middel', smr.ok && /<(urlset|sitemapindex)/.test(smr.text || ''), sm, null, 'Maak een XML-sitemap en noem hem in robots.txt.');
+  }
+  if (want('ai')) {
+    const llms = await get(start.origin + '/llms.txt');
+    add('ai', 'llms', 'llms.txt bestaat', 'laag', llms.ok && !/<html/i.test(llms.text || ''), start.origin + '/llms.txt', null, 'Zet een llms.txt neer met een korte beschrijving en de belangrijkste pagina\'s.');
+    const blocked = AI_BOTS.filter((b) => new RegExp(`user-agent:\\s*${b}\\s*\\n(?:[^\\n]*\\n)*?\\s*disallow:\\s*/\\s*$`, 'im').test(robots.text || ''));
+    // Hoort niet vindbaar te zijn: AI-bots weren is dan juist goed.
+    if (!input.noindex) add('ai', 'ai-bots', 'AI-zoekmachines mogen de site lezen', 'middel', !blocked.length, start.origin + '/robots.txt', blocked.length ? 'Geblokkeerd: ' + blocked.join(', ') : null, 'Haal de Disallow: / weg voor deze bots als je in AI-antwoorden wilt verschijnen.');
+  }
+
+  // 3. Per pagina
+  const trackersSeen = new Set();
+  const pageOut = [], spell = [];
+  for (const [i, url] of pages.entries()) {
+    if (i === 0) emit({ ev: 'phase', key: 'meten' });
+    emit({ ev: 'page', i, n: pages.length, url });
+    const p = await ctx.newPage();
+    const consoleErrors = [], failed = [];
+    p.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text().slice(0, 200)));
+    p.on('response', (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`.slice(0, 200)));
+    p.on('request', (r) => { const t = TRACKERS.find((t) => r.url().includes(t)); if (t) trackersSeen.add(t); });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    let resp;
+    try { resp = await p.goto(url, { waitUntil: 'load', timeout: 45000 }); await p.waitForTimeout(2500); } // ponytail: vaste wachttijd voor intro-animaties; later per site instelbaar
+    catch (e) { add('werking', 'load', 'Pagina laadt', 'kritiek', false, url, String(e.message).slice(0, 200), 'Controleer of de pagina bereikbaar is.'); await p.close(); continue; }
+    const status = resp?.status() ?? 0;
+    const shot = `p${i}`;
+    await capture(p, `${input.outDir}/${shot}-1440.jpg`);
+
+    if (want('werking')) {
+      add('werking', 'status', 'Pagina geeft status 200', 'kritiek', status === 200, url, `Status ${status}`, 'Zorg dat de pagina zonder fout of omweg laadt.');
+      add('werking', 'console', 'Geen JavaScript-fouten', 'middel', !consoleErrors.length, url, consoleErrors.slice(0, 3).join('\n') || null, 'Los de fouten op die in de console staan.');
+      add('werking', 'requests', 'Alle bestanden laden', 'hoog', !failed.length, url, failed.slice(0, 5).join('\n') || null, 'Repareer of verwijder de bestanden die niet laden.');
+      const links = [...new Set(await p.$$eval('a[href]', (as) => as.map((a) => a.href).filter((h) => h.startsWith('http'))))].filter((h) => new URL(h).host === start.host).slice(0, 15);
+      const broken = [];
+      for (const l of links) { const r = await get(l, { method: 'HEAD' }); if (r.status >= 400) broken.push(`${r.status} ${l}`); }
+      add('werking', 'links', 'Interne links werken', 'hoog', !broken.length, url, broken.join('\n') || null, 'Pas de links aan of zet een doorverwijzing op de oude adressen.');
+    }
+
+    const meta = await p.evaluate(() => ({
+      title: document.title,
+      desc: document.querySelector('meta[name=description]')?.content || '',
+      h1: document.querySelectorAll('h1').length,
+      lang: document.documentElement.lang,
+      canonical: document.querySelector('link[rel=canonical]')?.href || '',
+      robots: document.querySelector('meta[name=robots]')?.content || '',
+      viewport: document.querySelector('meta[name=viewport]')?.content || '',
+      jsonld: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => { try { const j = JSON.parse(s.textContent); return [].concat(j['@graph'] || j).map((x) => x['@type']).flat(); } catch { return []; } }).flat(),
+      textLen: document.body.innerText.length,
+    }));
+
+    if (want('google')) {
+      add('google', 'title', 'Paginatitel tussen 10 en 65 tekens', 'hoog', meta.title.length >= 10 && meta.title.length <= 65, url, `"${meta.title}" (${meta.title.length})`, 'Schrijf per pagina een eigen titel van 10 tot 65 tekens.');
+      add('google', 'desc', 'Meta-omschrijving aanwezig', 'middel', meta.desc.length >= 50, url, meta.desc ? `${meta.desc.length} tekens` : 'Ontbreekt', 'Schrijf een omschrijving van 50 tot 160 tekens.');
+      add('google', 'h1', 'Precies één h1', 'middel', meta.h1 === 1, url, `${meta.h1} gevonden`, 'Gebruik één h1 per pagina voor de hoofdtitel.');
+      add('google', 'canonical', 'Canonical-link aanwezig', 'laag', !!meta.canonical, url, null, 'Voeg een link rel=canonical toe.');
+      if (!input.noindex) add('google', 'noindex', 'Pagina mag in Google', 'kritiek', !/noindex/i.test(meta.robots + ' ' + (resp.headers()['x-robots-tag'] || '')), url, meta.robots || null, 'Haal noindex weg als deze pagina gevonden moet worden.');
+    }
+    if (want('ai')) {
+      add('ai', 'jsonld', 'Gestructureerde gegevens (schema.org)', 'middel', meta.jsonld.length > 0, url, meta.jsonld.join(', ') || null, 'Voeg JSON-LD toe, bijvoorbeeld Organization en WebPage.');
+      const raw = await get(url);
+      const rawText = (raw.text || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').length;
+      add('ai', 'ssr', 'Tekst staat in de HTML, niet alleen via JavaScript', 'hoog', rawText > meta.textLen * 0.5, url, `${rawText} tekens zonder JavaScript, ${meta.textLen} met`, 'Render de inhoud op de server, zodat AI-crawlers zonder JavaScript hem lezen.');
+    }
+    if (want('schermen')) {
+      add('schermen', 'viewport', 'Viewport-instelling voor mobiel', 'hoog', /width=device-width/.test(meta.viewport), url, null, 'Voeg <meta name="viewport" content="width=device-width, initial-scale=1"> toe.');
+      for (const w of [375, 768]) {
+        await p.setViewportSize({ width: w, height: 800 });
+        await p.waitForTimeout(400);
+        const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        add('schermen', `overflow-${w}`, `Geen horizontaal scrollen op ${w}px`, 'hoog', over <= 1, url, over > 1 ? `${over}px te breed` : null, 'Zoek het element dat te breed is en maak het flexibel.');
+      }
+    }
+    // Schermafbeeldingen altijd, ongeacht de gekozen thema's.
+    await p.setViewportSize({ width: 375, height: 800 });
+    await p.waitForTimeout(400);
+    await capture(p, `${input.outDir}/${shot}-375.jpg`, 78);
+    await p.setViewportSize({ width: 1440, height: 900 });
+    if (want('toegankelijkheid')) {
+      const moving = await motion(p);
+      add('toegankelijkheid', 'motion', 'Beweging stopt bij "verminder beweging"', 'middel', !moving.length, url, moving.length ? `${moving.length} element(en) bewegen nog: ${moving.slice(0, 4).join(', ')}` : null, 'Zet scroll-animaties, tickers en meeschuivende secties uit met @media (prefers-reduced-motion: reduce); toon de inhoud dan gewoon onder elkaar.');
+      if (meta.lang) add('toegankelijkheid', 'lang', 'Taal van de pagina is ingesteld', 'hoog', true, url);
+      const ax = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      const SEV = { critical: 'kritiek', serious: 'hoog', moderate: 'middel', minor: 'laag' };
+      for (const v of ax.violations) add('toegankelijkheid', 'axe-' + v.id, v.help, SEV[v.impact] || 'middel', false, url, `${v.nodes.length}× · ${v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(' | ')}`.slice(0, 300), v.helpUrl);
+      for (const v of ax.passes) add('toegankelijkheid', 'axe-' + v.id, v.help, SEV[v.impact] || 'middel', true, url);
+    }
+    // Spelfouten altijd meten (telt niet mee), alleen bij Nederlandse pagina's.
+    if (!meta.lang || /^nl/i.test(meta.lang)) {
+      const text = await p.evaluate(() => document.body.innerText);
+      for (const s of await spelling(text)) spell.push({ ...s, url });
+    }
+    pageOut.push({ url, status, title: meta.title, shot });
+    await p.close();
+  }
+
+  if (want('veiligheid')) {
+    add('veiligheid', 'trackers', 'Geen trackers vóór toestemming', 'hoog', !trackersSeen.size, start.href, [...trackersSeen].join(', ') || null, 'Laad analytics en advertenties pas na toestemming via de cookiebanner.');
+    const cookies = (await ctx.cookies()).filter((c) => !c.domain.endsWith(start.hostname.replace(/^www\./, '')));
+    add('veiligheid', 'cookies', 'Geen cookies van derden vóór toestemming', 'hoog', !cookies.length, start.href, cookies.map((c) => `${c.name} (${c.domain})`).slice(0, 6).join(', ') || null, 'Plaats cookies van derden pas na toestemming.');
+  }
+  await browser.close();
+
+  // 4. Snelheid: Lighthouse op de eerste pagina, mobiel én desktop.
+  // ponytail: alleen de eerste pagina; meer pagina's kost ±30 s per meting.
+  let lighthouse = null;
+  if (want('snelheid')) {
+    emit({ ev: 'phase', key: 'lighthouse' });
+    const { default: lh } = await import('lighthouse');
+    const { default: desktopConfig } = await import('lighthouse/core/config/desktop-config.js');
+    const { launch } = await import('chrome-launcher');
+    const chrome = await launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox'] });
+    const url = pages[0];
+    const s = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+    lighthouse = {};
+    try {
+      for (const [ff, config, label] of [['mobile', undefined, 'mobiel'], ['desktop', desktopConfig, 'desktop']]) {
+        const r = await lh(url, { port: chrome.port, output: 'json', logLevel: 'error', onlyCategories: ['performance'] }, config);
+        const a = r.lhr.audits;
+        const m = (k) => a[k]?.numericValue ?? null;
+        const x = (lighthouse[ff] = { score: Math.round((r.lhr.categories.performance.score ?? 0) * 100), lcp: m('largest-contentful-paint'), cls: m('cumulative-layout-shift'), tbt: m('total-blocking-time'), fcp: m('first-contentful-paint'), weight: m('total-byte-weight') });
+        add('snelheid', 'lcp-' + ff, `Grootste element binnen 2,5 s (LCP, ${label})`, 'hoog', x.lcp <= 2500, url, s(x.lcp), 'Maak de hoofdafbeelding kleiner (WebP/AVIF) en laad hem met fetchpriority="high".');
+        add('snelheid', 'cls-' + ff, `Pagina verspringt niet (CLS onder 0,1, ${label})`, 'hoog', x.cls <= 0.1, url, x.cls.toFixed(3).replace('.', ','), 'Geef afbeeldingen en embeds een vaste breedte en hoogte.');
+        add('snelheid', 'tbt-' + ff, `Blokkeertijd onder 200 ms (TBT, ${label})`, 'middel', x.tbt <= 200, url, Math.round(x.tbt) + ' ms', 'Laad minder JavaScript, of later.');
+        add('snelheid', 'fcp-' + ff, `Eerste inhoud binnen 1,8 s (FCP, ${label})`, 'middel', x.fcp <= 1800, url, s(x.fcp), 'Verklein CSS en fonts die het tonen blokkeren.');
+      }
+      const w = lighthouse.mobile.weight;
+      add('snelheid', 'weight', 'Pagina kleiner dan 3 MB', 'middel', w <= 3e6, url, (w / 1e6).toFixed(1).replace('.', ',') + ' MB', 'Comprimeer afbeeldingen en verwijder ongebruikte scripts.');
+    } finally { await chrome.kill(); }
+  }
+
+  emit({ ev: 'done', pages: pageOut, checks, lighthouse, spelling: spell });
+} catch (e) {
+  emit({ ev: 'error', message: String(e.stack || e).slice(0, 1000) });
+  process.exitCode = 1;
+}

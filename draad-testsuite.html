@@ -1,0 +1,922 @@
+<title>Draad Testsuite</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..800&display=swap">
+<style>
+/* Layout: Draad-huisstijl, crème canvas met donkere "doeken". Vaste lichte look, net als het rapport. */
+:root{
+  color-scheme: light;
+  --canvas:#faf4ef; --surface:#f2e8df; --line:#e2d3c8;
+  --fg:#141210; --muted:#3f3631; --on-dark:#faf4ef; --on-dark-muted:#cbbfb6; --on-dark-line:#3a332e;
+  --accent:#e9513a; --accent-ink:#a9291e; --accent-soft:#f6d9cf;
+  --gold:#e9bd3a; --gold-soft:#f6e6c0; --ok:#2f7a4f; --ok-soft:#d9ecdf;
+  --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --ease:cubic-bezier(.22,1,.36,1);
+  --r-media:1.25rem; --r-small:.75rem; --r-tag:.3rem;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .2 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --hero:var(--grain),
+    radial-gradient(38% 55% at 92% 0%,#e97c3ab3,transparent 75%),
+    radial-gradient(46% 60% at 8% 105%,#e9513aa6,transparent 75%),
+    radial-gradient(40% 50% at 96% 100%,#742e23cc,transparent 75%),
+    #141210;
+}
+*{box-sizing:border-box}
+body{background:var(--canvas);color:var(--fg);font-family:var(--sans);font-size:1rem;line-height:1.55;font-feature-settings:"ss01";-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--fg)}
+a{color:var(--accent-ink)}
+:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+.wrap{max-width:96rem;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* topbar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--fg);color:var(--on-dark)}
+.top .wrap{display:flex;align-items:center;gap:1rem 1.5rem;padding-block:.75rem;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:.75rem;color:var(--on-dark);text-decoration:none}
+.logo svg{width:84px;height:auto}
+.logo span{font-size:.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--on-dark-muted);padding-left:.75rem;border-left:1px solid var(--on-dark-line)}
+nav.tabs{display:flex;gap:.25rem;margin-left:auto;flex-wrap:wrap}
+nav.tabs a{color:var(--on-dark-muted);text-decoration:none;font-weight:600;font-size:.9rem;padding:.45rem .9rem;border-radius:999px;transition:background .24s var(--ease),color .24s var(--ease)}
+nav.tabs a:hover{color:var(--on-dark)}
+nav.tabs a[aria-current="page"]{background:var(--canvas);color:var(--fg)}
+.who{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--on-dark-muted)}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-dark);display:grid;place-items:center;font-weight:700;font-size:.8rem}
+
+/* ---------- ALLE TESTS ---------- */
+.list-head{display:flex;flex-wrap:wrap;gap:1rem;align-items:end;justify-content:space-between}
+.filters{display:flex;flex-wrap:wrap;gap:.6rem}
+.filters input,.filters select{height:2.75rem;width:auto;min-width:0;font-size:.95rem}
+.filters input{width:16rem;max-width:100%;border-radius:999px;padding:0 1.1rem}
+.tests td{vertical-align:middle}
+.tests tbody tr{cursor:pointer;transition:background .24s var(--ease)}
+.tests tbody tr:hover{background:var(--canvas)}
+.tests a{color:inherit;text-decoration:none}
+.t-site b{display:block;white-space:nowrap}
+.t-site span{font-size:.8rem;color:var(--muted)}
+.sc{display:inline-flex;background:var(--fg);border-radius:.45rem;padding:.4rem .45rem;line-height:0}
+.state{display:inline-flex;align-items:center;gap:.45rem;font-weight:700;font-size:.85rem;white-space:nowrap}
+.delta{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.delta.up{color:var(--ok)} .delta.down{color:var(--accent-ink)} .delta.none{color:var(--muted);font-weight:400}
+.ini{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--line);font-size:.72rem;font-weight:700}
+.cap{display:block;font-size:.75rem;color:var(--accent-ink);font-weight:600}
+.list-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}
+.empty{padding:2rem;text-align:center;color:var(--muted)}
+.more{font-weight:700;font-size:.9rem;color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:.6rem}
+.more:hover .pijl{width:2.5rem}
+
+main .wrap{padding-block:2.5rem 4rem}
+.view{display:grid;gap:2rem}
+
+/* type */
+.kicker{font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1,h2,h3{font-weight:800;text-transform:uppercase;letter-spacing:-.03em;line-height:.95;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.25rem,1.2rem + 3.4vw,4rem)}
+h2{font-size:clamp(1.5rem,1.1rem + 1.4vw,2.25rem)}
+em.r{font-style:normal;color:var(--accent)}
+p{margin:0;max-width:65ch}
+.lead{font-size:clamp(1.05rem,1rem + .3vw,1.25rem);color:var(--muted)}
+.small{font-size:.875rem;color:var(--muted)}
+.num{font-variant-numeric:tabular-nums}
+.head{display:grid;gap:.75rem}
+
+/* dot matrix */
+.dots{display:inline-block;vertical-align:middle}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:.75rem;height:3.25rem;padding:0 1.5rem;border-radius:999px;border:2px solid transparent;font:600 1rem/1 var(--sans);cursor:pointer;text-decoration:none;transition:background .24s var(--ease),color .24s var(--ease),border-color .24s var(--ease)}
+.btn-accent{background:var(--accent);color:var(--canvas)}
+.btn-accent:hover{background:var(--fg)}
+.on-dark .btn-accent:hover{background:var(--canvas);color:var(--fg)}
+.btn-line{background:transparent;color:inherit;border-color:currentColor}
+.btn-line:hover{background:var(--canvas);color:var(--fg);border-color:var(--canvas)}
+.btn-sm{height:2.5rem;padding:0 1.1rem;font-size:.9rem}
+.pijl{position:relative;display:inline-block;width:1.75rem;height:3px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px);transition:width .24s var(--ease)}
+.pijl::after{content:"";position:absolute;right:0;top:50%;width:7px;height:7px;border-top:3px solid currentColor;border-right:3px solid currentColor;transform:translateY(-50%) rotate(45deg)}
+.btn:hover .pijl{width:2.5rem}
+
+/* surfaces */
+.doek{background:var(--hero);color:var(--on-dark);border-radius:clamp(1.25rem,.75rem + 1.2vw,2rem);padding:clamp(1.25rem,.8rem + 2vw,2.5rem)}
+.card{background:var(--surface);border-radius:var(--r-media);padding:clamp(1.1rem,.9rem + 1vw,1.75rem)}
+.dark{background:var(--fg);color:var(--on-dark);border-radius:var(--r-media);padding:clamp(1.1rem,.9rem + 1vw,1.75rem)}
+.tag{display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:.2rem .5rem;border-radius:var(--r-tag);background:#1412100f;color:var(--muted);white-space:nowrap}
+.tag.kritiek{background:var(--accent);color:var(--canvas)}
+.tag.hoog{background:var(--accent-soft);color:var(--accent-ink)}
+.tag.middel{background:var(--gold-soft);color:#6b4f00}
+.tag.laag{background:#1412100f;color:var(--muted)}
+.tag.nieuw{background:var(--fg);color:var(--canvas)}
+.tag.ok{background:var(--ok-soft);color:var(--ok)}
+.tag.claude{background:#efe4fb;color:#5b2a9a}
+.pill-acc{display:inline-block;background:var(--accent);color:var(--canvas);font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:.3rem .75rem;border-radius:999px}
+
+/* ---------- STARTEN ---------- */
+.start-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:2rem;align-items:start}
+@media (max-width:52rem){.start-grid{grid-template-columns:1fr}}
+form.start{display:grid;gap:1.75rem}
+.field{display:grid;gap:.45rem;align-content:start}
+select{appearance:none;-webkit-appearance:none;padding-right:2.75rem!important;text-overflow:ellipsis;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),linear-gradient(135deg,var(--fg) 50%,transparent 50%);background-position:calc(100% - 1.4rem) 50%,calc(100% - 1rem) 50%;background-size:.4rem .4rem;background-repeat:no-repeat}
+.field label,.legend{font-weight:700;font-size:.95rem}
+.field .hint{font-size:.85rem;color:var(--muted)}
+input[type=url],input[type=text],input[type=password],select{width:100%;height:3.25rem;border-radius:var(--r-small);border:2px solid var(--line);background:var(--canvas);color:var(--fg);font:500 1rem var(--sans);padding:0 1rem}
+input:focus,select:focus{border-color:var(--fg);outline:none}
+.url-big{height:4rem!important;font-size:1.25rem!important;font-weight:600!important;border-radius:999px!important;padding:0 1.5rem!important}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:.75rem;min-width:0}
+legend{padding:0;margin-bottom:.75rem}
+.types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem}
+@media (max-width:40rem){.types{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.type{position:relative;display:grid;gap:.35rem;align-content:start;padding:1rem;border-radius:var(--r-small);background:var(--canvas);border:2px solid var(--line);cursor:pointer;transition:border-color .24s var(--ease),transform .24s var(--ease)}
+.type:hover{transform:translateY(-2px)}
+.type input{position:absolute;opacity:0;pointer-events:none}
+.type:has(input:checked){border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.type:has(input:focus-visible){outline:3px solid var(--accent-ink);outline-offset:2px}
+.type b{font-size:1rem}
+.type .dur{font-size:.78rem;font-weight:700;color:var(--accent-ink);text-transform:uppercase;letter-spacing:.05em}
+.type .what{font-size:.85rem;color:var(--muted);line-height:1.35}
+.check{display:flex;gap:.65rem;align-items:flex-start;font-size:.95rem;font-weight:400!important}
+.check input{width:1.2rem;height:1.2rem;margin:.15rem 0 0;accent-color:var(--fg);flex:none}
+.design-box{display:grid;gap:1rem;padding:1.25rem;border-radius:var(--r-small);border:2px dashed #cdb9aa}
+.studio-found{display:grid;gap:1rem}
+.sf-card{display:flex;gap:1rem;align-items:center;background:var(--canvas);border-radius:var(--r-small);padding:1rem}
+.sf-meta{display:grid;gap:.25rem;min-width:0}
+.sf-thumb{flex:none;width:4.5rem;height:3.25rem;border-radius:.5rem;background:var(--fg);padding:.45rem;display:grid;gap:.3rem;align-content:start}
+.sf-thumb i{display:block;height:.35rem;border-radius:2px;background:var(--on-dark-muted)}
+.sf-thumb i:first-child{width:60%;background:var(--accent)}
+.sf-thumb i:last-child{width:40%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:40rem){.two{grid-template-columns:1fr}}
+.lock{display:flex;gap:.5rem;align-items:center;font-size:.85rem;color:var(--muted)}
+.lock svg{flex:none}
+.submit-row{display:flex;flex-wrap:wrap;gap:1rem;align-items:center}
+.recent{display:grid;gap:.75rem}
+.recent ul{margin:0;padding:0;display:grid;gap:.5rem;list-style:none}
+.r-item{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.9rem;align-items:center;padding:.75rem;border-radius:var(--r-small);background:var(--canvas);text-decoration:none;color:inherit;transition:transform .24s var(--ease)}
+.r-item:hover{transform:translateY(-2px)}
+.r-score{background:var(--fg);border-radius:.5rem;padding:.45rem .5rem;line-height:0}
+.r-meta{min-width:0}
+.r-meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r-meta span{font-size:.8rem;color:var(--muted)}
+.mcp-card{display:grid;gap:.75rem}
+.mcp-card code{display:block;background:#ffffff14;border-radius:.5rem;padding:.75rem;font:500 .9rem var(--sans);color:var(--on-dark)}
+
+/* ---------- BEZIG ---------- */
+.run-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem;align-items:end}
+@media (max-width:44rem){.run-hero{grid-template-columns:1fr}.run-hero .pct{justify-items:start!important}}
+.bar{height:10px;border-radius:999px;background:#ffffff24;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:inherit;background:var(--canvas)}
+.phases{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem}
+@media (max-width:52rem){.phases{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.phase{display:grid;gap:.25rem;align-content:start;padding:1rem;border-radius:var(--r-small);background:var(--surface)}
+.phase .st{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.phase.done .st{color:var(--ok)} .phase.busy .st{color:var(--accent-ink)} .phase.wait .st{color:var(--muted)}
+.phase.busy{background:var(--canvas);box-shadow:inset 0 0 0 2px var(--fg)}
+.tbl-wrap{overflow-x:auto;border-radius:var(--r-small);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:.7rem .9rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.72rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.pg-url{font-weight:600;white-space:nowrap}
+.cells{display:flex;gap:4px}
+.cell{display:inline-block;width:14px;height:14px;border-radius:3px;background:var(--line)}
+.cell.d{background:var(--fg)} .cell.b{background:var(--accent);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.cell.b{animation:none}*{transition:none!important}}
+.legend-row{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8rem;color:var(--muted)}
+.legend-row span{display:inline-flex;align-items:center;gap:.4rem}
+
+/* ---------- RAPPORT ---------- */
+.rep-top{display:grid;gap:1.5rem}
+.rep-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.75rem;align-items:center}
+.rep-meta .small{color:var(--on-dark-muted)}
+.score-row{display:flex;flex-wrap:wrap;gap:1.25rem 2rem;align-items:center}
+.score-label{display:grid;gap:.2rem}
+.score-label strong{font-size:clamp(1.75rem,1.3rem + 1.5vw,2.5rem);font-weight:800;line-height:1}
+.score-label span{color:var(--on-dark-muted);font-size:.95rem}
+.score-actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-left:auto}
+.bars{display:grid}
+.brow{display:grid;grid-template-columns:minmax(9rem,14rem) minmax(0,1fr) 2.5rem;gap:1rem;align-items:center;padding:.55rem 0;border-bottom:1px solid #ffffff1f;color:inherit;text-decoration:none;font-weight:600;font-size:.95rem}
+.brow:last-child{border-bottom:0}
+.brow:hover .bar i{background:var(--gold)}
+.brow .v{text-align:right;font-variant-numeric:tabular-nums}
+.brow .bar i.low{background:var(--accent)}
+@media (max-width:36rem){.brow{grid-template-columns:minmax(0,1fr) 2.5rem;gap:.4rem 1rem}.brow .bar{grid-column:1/-1;grid-row:2}}
+.winst{font-size:.9rem;color:var(--on-dark-muted)}
+.winst b{color:var(--on-dark)}
+.diff{display:flex;flex-wrap:wrap;gap:.75rem}
+.diff div{display:flex;align-items:center;gap:.75rem;background:var(--surface);border-radius:var(--r-small);padding:.75rem 1rem}
+.diff small{display:block;font-size:.8rem;color:var(--muted);line-height:1.2}
+.caveats{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:44rem){.caveats{grid-template-columns:1fr}}
+.caveats .card{font-size:.9rem;display:grid;gap:.35rem}
+.claude-panel{display:grid;gap:.75rem;box-shadow:inset 0 0 0 2px #5b2a9a33;background:#faf6ff;border-radius:var(--r-media);padding:1.25rem}
+.claude-panel ol{margin:0;padding-left:1.25rem;display:grid;gap:.25rem;font-size:.95rem}
+
+.themes{display:grid;gap:.6rem}
+details.theme{background:var(--surface);border-radius:var(--r-media);overflow:hidden;scroll-margin-top:5rem}
+details.theme[open]{background:var(--canvas);box-shadow:inset 0 0 0 2px var(--line)}
+details.theme summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:1rem;align-items:center;padding:1rem 1.25rem}
+details.theme summary::-webkit-details-marker{display:none}
+.t-score{background:var(--fg);border-radius:.6rem;padding:.55rem .6rem;line-height:0}
+.t-name{display:grid;gap:.15rem;min-width:0}
+.t-name b{font-size:1.05rem}
+.t-name span{font-size:.82rem;color:var(--muted)}
+.t-count{font-size:.82rem;color:var(--muted);white-space:nowrap}
+.chev{width:12px;height:12px;border-right:3px solid currentColor;border-bottom:3px solid currentColor;transform:rotate(45deg);transition:transform .24s var(--ease);margin-right:.25rem}
+details[open] .chev{transform:rotate(-135deg)}
+@media (max-width:36rem){details.theme summary{grid-template-columns:auto minmax(0,1fr) auto}.t-count{display:none}}
+.findings{display:grid;gap:.75rem;padding:0 1.25rem 1.25rem}
+.finding{display:grid;gap:.6rem;background:var(--surface);border-radius:var(--r-small);padding:1rem 1.1rem}
+.f-head{display:flex;flex-wrap:wrap;gap:.4rem .75rem;align-items:center}
+.f-head h4{margin:0;font-size:1rem;font-weight:700;flex:1 1 16rem}
+.f-tags{display:flex;gap:.35rem;flex-wrap:wrap}
+.f-where{font-size:.85rem;color:var(--muted)}
+.f-fix{font-size:.92rem}
+.f-cmp{display:flex;flex-wrap:wrap;gap:.5rem;font-size:.82rem}
+.f-cmp span{display:inline-flex;align-items:center;gap:.4rem;background:var(--canvas);border-radius:.4rem;padding:.3rem .55rem}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;box-shadow:inset 0 0 0 1px #14121022}
+.note-claude{display:grid;gap:.4rem;border-left:3px solid #5b2a9a;background:#faf6ff;border-radius:0 .5rem .5rem 0;padding:.65rem .85rem;font-size:.88rem}
+.allgood{display:flex;gap:.6rem;align-items:center;font-size:.92rem}
+
+.side-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:44rem){.side-grid{grid-template-columns:1fr}}
+.side-grid ul{margin:0;padding-left:1.1rem;display:grid;gap:.4rem;font-size:.92rem}
+.stat-row{display:flex;gap:1.5rem;flex-wrap:wrap;align-items:flex-end}
+.stat{display:grid;gap:.4rem}
+.stat span:last-child{font-size:.82rem;color:var(--muted);max-width:16ch;line-height:1.3}
+
+/* ---------- TECHNIEK ---------- */
+.arch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr);gap:1rem}
+@media (max-width:52rem){.arch{grid-template-columns:1fr}}
+.arch-col{display:grid;gap:.75rem;align-content:start}
+.node{border-radius:var(--r-small);padding:1rem;display:grid;gap:.3rem}
+.node b{font-size:1rem}
+.node span{font-size:.85rem;line-height:1.4}
+.node.l{background:var(--surface)}
+.node.d{background:var(--fg);color:var(--on-dark)}
+.node.d span{color:var(--on-dark-muted)}
+.node.a{background:var(--accent);color:var(--canvas)}
+.node.o{box-shadow:inset 0 0 0 2px var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.35rem}
+.chips i{font-style:normal;font-size:.75rem;font-weight:600;padding:.2rem .5rem;border-radius:var(--r-tag);background:#ffffff1a;color:var(--on-dark)}
+.flow{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-weight:700;font-size:.9rem}
+.flow span{background:var(--surface);padding:.5rem .85rem;border-radius:999px}
+.flow span.end{background:var(--fg);color:var(--canvas)}
+.flow i{display:inline-block;width:1.25rem;height:3px;background:repeating-linear-gradient(90deg,var(--fg) 0 3px,transparent 3px 5px)}
+.stack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.75rem}
+.stack-grid div{background:var(--surface);border-radius:var(--r-small);padding:.9rem 1rem;display:grid;gap:.15rem}
+.stack-grid small{font-size:.72rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.stack-grid b{font-size:.98rem}
+.timeline{display:grid;gap:.5rem}
+.tl{display:grid;grid-template-columns:minmax(8rem,15rem) minmax(0,1fr) 3rem;gap:1rem;align-items:center;font-size:.92rem}
+.tl .track{position:relative;height:1.6rem;background:var(--surface);border-radius:.4rem}
+.tl .track i{position:absolute;top:0;bottom:0;border-radius:.4rem;background:var(--fg)}
+.tl.mvp .track i{background:var(--accent)}
+.tl .d{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+@media (max-width:36rem){.tl{grid-template-columns:minmax(0,1fr) 3rem;gap:.3rem 1rem}.tl .track{grid-column:1/-1;grid-row:2}}
+.tl-scale{display:grid;grid-template-columns:minmax(8rem,15rem) minmax(0,1fr) 3rem;gap:1rem;font-size:.75rem;color:var(--muted)}
+.tl-scale div{display:flex;justify-content:space-between}
+@media (max-width:36rem){.tl-scale{display:none}}
+.open-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr));gap:.75rem;margin:0;padding:0;list-style:none}
+.open-list li{background:var(--surface);border-radius:var(--r-small);padding:1rem;display:grid;gap:.3rem;align-content:start;font-size:.9rem}
+.open-list b{font-size:1rem}
+.sec{display:grid;gap:1rem}
+/* ---------- RAPPORT: cockpit ---------- */
+.rhead{display:flex;flex-wrap:wrap;gap:1rem 2rem;align-items:end;justify-content:space-between}
+.rmeta{display:grid;gap:.6rem}
+.meta-line{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;font-size:.88rem;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.rhead .btn-line{border-color:var(--fg)}
+.rhead .btn-line:hover{background:var(--fg);color:var(--canvas);border-color:var(--fg)}
+.rhead .btn-accent:hover{background:var(--fg)}
+.a-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;align-items:start}
+.a-score{grid-column:span 4;display:grid;gap:1.1rem;align-self:stretch;align-content:space-between}
+.a-themes{grid-column:span 8;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
+.a-work{grid-column:span 8}
+.a-side{grid-column:span 4;display:grid;gap:1rem}
+@media (max-width:64rem){.a-score,.a-themes,.a-work,.a-side{grid-column:1/-1}}
+@media (max-width:40rem){.a-themes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.a-big{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap}
+.a-trend{display:grid;gap:.35rem}
+.a-trend-h{display:flex;justify-content:space-between;gap:.5rem;font-size:.82rem;color:var(--on-dark-muted)}
+.a-trend-h b{color:var(--gold)}
+.spark{width:100%;height:auto;display:block}
+.a-note{font-size:.85rem;color:var(--on-dark-muted)}
+.ttile{position:relative;display:grid;gap:.55rem;text-align:left;background:var(--surface);border:2px solid transparent;border-radius:var(--r-small);padding:.95rem;cursor:pointer;color:var(--fg);transition:transform .24s var(--ease),border-color .24s var(--ease),opacity .24s var(--ease)}
+.ttile:hover{transform:translateY(-3px)}
+.ttile[aria-pressed="true"]{border-color:var(--fg);background:var(--canvas)}
+.a-themes.has-sel .ttile:not([aria-pressed="true"]){opacity:.55}
+.ttile.low{background:var(--fg);color:var(--on-dark)}
+.ttile.low[aria-pressed="true"]{border-color:var(--accent)}
+.ttile .nm{font-weight:700;font-size:.9rem;line-height:1.2;min-height:2.2em}
+.ttile .row{display:flex;justify-content:space-between;align-items:end;gap:.5rem}
+.ttile .meter{height:6px;border-radius:999px;background:#1412101a;overflow:hidden}
+.ttile.low .meter{background:#ffffff26}
+.ttile .meter i{display:block;height:100%;background:var(--fg);border-radius:inherit}
+.ttile.low .meter i{background:var(--accent)}
+.ttile .pips{display:flex;gap:3px;align-items:center;font-size:.75rem;color:var(--muted)}
+.ttile.low .pips{color:var(--on-dark-muted)}
+.ttile .win{position:absolute;top:-.6rem;right:.75rem;background:var(--accent);color:var(--canvas);font-size:.65rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.15rem .5rem;border-radius:999px}
+.sev{display:inline-block;width:9px;height:9px;border-radius:2px;flex:none;background:var(--line)}
+.sev.kritiek{background:var(--accent)} .sev.hoog{background:var(--accent-ink)} .sev.middel{background:var(--gold)} .sev.laag{background:#cdb9aa}
+.work-h{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin-bottom:1rem}
+.wfilters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.wfilters input,.wfilters select{height:2.5rem;font-size:.9rem;background-color:var(--canvas)}
+.wfilters input{flex:1 1 12rem;width:auto;border-radius:999px;padding:0 1rem}
+.wfilters select{flex:0 1 13rem;width:auto}
+.msel{position:relative;flex:0 1 14rem}
+.msel summary{list-style:none;display:flex;align-items:center;height:2.75rem;padding:0 2.4rem 0 1rem;border:2px solid var(--line);border-radius:999px;background:var(--canvas);font:600 .9rem var(--sans);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.msel summary::-webkit-details-marker{display:none}
+.msel summary::after{content:"";position:absolute;right:1rem;top:50%;width:.45rem;height:.45rem;border:solid var(--fg);border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg)}
+.msel[open] summary{border-color:var(--fg)}
+.msel-pop{position:absolute;z-index:20;top:calc(100% + .35rem);left:0;min-width:16rem;background:var(--canvas);border:2px solid var(--fg);border-radius:1rem;padding:.4rem;box-shadow:0 12px 30px #1412102e}
+.msel-pop label{display:flex;align-items:center;gap:.6rem;padding:.45rem .6rem;border-radius:.6rem;font:500 .9rem var(--sans);cursor:pointer}
+.msel-pop label:hover{background:var(--surface)}
+.msel-pop input{accent-color:var(--fg);width:1rem;height:1rem;margin:0}
+.msel-pop label span{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;font-size:.8rem}
+.msel.big{flex:none}
+.msel.big summary{height:3.25rem;border-radius:var(--r-small);font:500 1rem var(--sans)}
+.msel.big .msel-pop{right:0}
+.msel-pop .msel-all{border-top:2px solid var(--line);margin-top:.3rem;padding-top:.5rem}
+.seg{display:inline-flex;background:var(--canvas);border:2px solid var(--line);border-radius:999px;padding:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;font:600 .85rem var(--sans);padding:.42rem .8rem;border-radius:999px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--fg);color:var(--canvas)}
+.sevf{display:inline-flex;gap:.35rem;flex-wrap:wrap}
+.sevf button{display:inline-flex;align-items:center;gap:.4rem;height:2.5rem;padding:0 .8rem;border-radius:999px;border:2px solid var(--line);background:var(--canvas);font:600 .85rem var(--sans);cursor:pointer;color:var(--fg)}
+.sevf button span{color:var(--muted);font-variant-numeric:tabular-nums}
+.sevf button[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+.active-f{display:flex;flex-wrap:wrap;gap:.4rem .5rem;align-items:center;min-height:2.2rem;margin:.75rem 0 .25rem}
+.chip-x{display:inline-flex;align-items:center;gap:.45rem;height:2rem;padding:0 .8rem;border-radius:999px;border:0;background:var(--fg);color:var(--canvas);font:600 .82rem var(--sans);cursor:pointer}
+.linkbtn{border:0;background:none;padding:.25rem;font:700 .82rem var(--sans);color:var(--accent-ink);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.frow{display:grid;grid-template-columns:4px minmax(0,1fr) auto;gap:.9rem;align-items:start;padding:.9rem 0;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}
+.frow .stripe{align-self:stretch;border-radius:2px;background:var(--line)}
+.frow .stripe.kritiek{background:var(--accent)} .frow .stripe.hoog{background:var(--accent-ink)} .frow .stripe.middel{background:var(--gold)} .frow .stripe.laag{background:#cdb9aa}
+.fbody{display:grid;gap:.4rem;min-width:0}
+.fbody>b{font-size:.98rem}
+.fwhere{font-size:.82rem;color:var(--muted)}
+.fside{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:flex-end}
+.frow.opgelost{opacity:.7}
+.frow.opgelost .fbody>b{text-decoration:line-through;text-decoration-color:var(--ok);text-decoration-thickness:2px}
+.frow details summary{cursor:pointer;font-size:.82rem;font-weight:700;color:var(--accent-ink);list-style:none;width:fit-content}
+.frow details summary::-webkit-details-marker{display:none}
+.frow details summary::after{content:" +"}
+.frow details[open] summary::after{content:" −"}
+.frow details p{font-size:.9rem;margin:.35rem 0;max-width:62ch}
+.frow .check{font-size:.85rem}
+.empty-w{padding:1.5rem 0;color:var(--muted);font-size:.92rem}
+.side-h{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.85rem}
+.side-h h3{font-size:1.05rem}
+.diff3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+.diff3 button{display:grid;gap:.4rem;justify-items:start;text-align:left;background:var(--canvas);border:2px solid transparent;border-radius:var(--r-small);padding:.75rem;cursor:pointer;transition:transform .24s var(--ease)}
+.diff3 button:hover{transform:translateY(-2px)}
+.diff3 button[aria-pressed="true"]{border-color:var(--fg)}
+.diff3 span{font-size:.78rem;color:var(--muted);font-weight:600}
+.note-list{margin:0;padding-left:1.1rem;display:grid;gap:.4rem;font-size:.88rem}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#starten" aria-label="Draad Testsuite, naar start"><svg role="img" aria-label="Draad" width="130" height="46" viewBox="-3 -3 130 46" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path fill-rule="evenodd" clip-rule="evenodd" d="M124 32.1749C122.082 33.0578 117.585 34.1581 116.458 33.3659C116.217 33.193 116.089 33.0123 115.912 32.7634C115.881 32.7205 115.849 32.6756 115.815 32.6283C115.585 32.3098 115.25 31.882 114.556 31.2485L114.548 31.2391C114.542 31.2326 114.536 31.2265 114.531 31.2212C114.53 31.2212 114.53 31.2213 114.53 31.2215L114.529 31.2216C114.529 31.2218 114.529 31.222 114.528 31.222C114.46 31.1604 114.388 31.0967 114.313 31.0316C114.313 31.0316 112.444 29.5516 112.314 29.4583L112.252 29.4131C112.184 29.3635 112.114 29.3127 112.041 29.2622C108.495 26.7253 104.378 30.5205 104.378 30.5205C103.552 31.2134 102.761 31.8334 102.004 32.3783C101.674 32.6096 101.333 32.8378 100.982 33.0626C100.63 33.2873 100.284 33.4886 99.9401 33.6657C99.5966 33.8427 99.2685 33.982 98.9586 34.0839C98.6505 34.1872 98.3648 34.2375 98.1022 34.2375C97.8347 34.2375 97.6106 34.1555 97.4298 33.992C97.2489 33.8279 97.1053 33.6058 96.9974 33.3259C96.8899 33.0465 96.8126 32.7289 96.7666 32.3731C96.7193 32.0191 96.6945 31.6433 96.6945 31.2463C96.6945 30.9335 96.7175 30.609 96.7595 30.2749C96.802 29.9404 96.8559 29.611 96.9196 29.2913C96.985 28.9698 97.0531 28.673 97.1252 28.3988C97.1972 28.1259 97.2675 27.8946 97.3396 27.7028C97.6685 26.8285 98.4338 25.1694 99.6364 22.7236C100.423 21.1278 101.095 19.5111 101.652 17.8797C101.959 16.9783 102.269 16.0712 102.581 15.1585L102.585 15.1461C102.836 14.4099 103.089 13.6699 103.343 12.9261C103.913 11.2561 104.218 9.45067 104.257 7.51164C104.267 7.00357 104.269 6.50851 104.269 6.02646C104.269 5.25545 104.208 4.50787 104.084 3.78416C103.962 3.06001 103.759 2.42437 103.476 1.87551C103.194 1.32881 102.824 0.887988 102.372 0.557803C101.917 0.224581 101.366 0.0588379 100.721 0.0588379C99.8331 0.0588379 98.9758 0.326544 98.1456 0.859352C97.3148 1.39259 96.5336 2.13323 95.7997 3.07736C95.0658 4.02236 94.3911 5.14351 93.7744 6.44039C93.1572 7.73726 92.6563 9.15519 92.2659 10.695L92.2059 10.9317C91.8385 12.3825 91.4943 13.7419 91.1743 15.01C90.8374 16.3477 90.646 17.8932 90.6048 19.6482C89.5584 19.7445 88.5742 19.9845 87.6528 20.3685C86.7301 20.7507 85.8331 21.3204 84.959 22.0754C84.085 22.8294 83.3829 23.6651 82.8537 24.5828C82.3223 25.5022 81.8426 26.3816 81.4075 27.2255C80.9751 28.0699 80.6435 28.9394 80.4167 29.8367C80.2275 30.5851 80.1218 31.3249 80.0905 32.059C79.8393 32.3198 79.5767 32.5745 79.2995 32.8218C78.9763 33.1099 78.654 33.3676 78.3295 33.5954C78.0059 33.8227 77.688 34.0063 77.3697 34.1469C77.0531 34.2866 76.7503 34.3582 76.4616 34.3582C76.0756 34.3582 75.8245 34.1842 75.7091 33.8345C75.5906 33.4856 75.5336 33.0014 75.5336 32.3831C75.5336 31.6581 75.6468 30.7678 75.8736 29.7108C75.9518 29.347 76.0273 28.9969 76.0999 28.6604L76.1116 28.606L76.1176 28.5783L76.1261 28.5386L76.1288 28.5262C76.2558 27.937 76.3737 27.3906 76.4815 26.8867C76.6592 26.0606 76.817 25.2544 76.9541 24.4665C77.0916 23.6807 77.1592 22.964 77.1592 22.3192C77.1592 21.8962 77.1225 21.5616 77.0465 21.3161C76.9705 21.0705 76.863 20.8787 76.7255 20.7425C76.588 20.6071 76.4293 20.5177 76.2485 20.4756C76.0694 20.4353 75.8749 20.4162 75.6671 20.4162C75.5146 20.4162 75.3585 20.4184 75.2007 20.4257C75.0419 20.4314 74.8854 20.4348 74.7316 20.4348C74.5525 20.4348 74.3752 20.4257 74.2019 20.4045C74.0291 20.3845 73.8606 20.3398 73.6948 20.2717C73.5277 20.2036 73.3906 20.0947 73.2792 19.9441C73.1692 19.794 73.0551 19.6408 72.937 19.4829C72.8186 19.3267 72.6704 19.1866 72.4909 19.0642C72.3106 18.9406 72.0617 18.8802 71.7438 18.8802C70.7884 18.8802 69.8493 19.0785 68.9293 19.476C68.0092 19.8734 67.1334 20.4084 66.3022 21.08C65.4719 21.7539 64.7066 22.5409 64.0081 23.4425C63.3095 24.345 62.6543 25.4145 62.0455 26.6524C61.4367 27.8907 60.9867 29.0427 60.6962 30.1048C60.5441 30.658 60.4354 31.2051 60.362 31.744C60.3076 31.8047 60.2505 31.8685 60.1962 31.928C59.9066 32.2356 59.6006 32.5332 59.2775 32.8218C58.9543 33.1099 58.632 33.3676 58.3083 33.5954C57.9834 33.8227 57.6642 34.0063 57.3476 34.1469C57.0311 34.2866 56.7291 34.3582 56.4395 34.3582C56.0536 34.3582 55.8024 34.1842 55.6853 33.8345C55.5686 33.4856 55.5102 33.0014 55.5102 32.3831C55.5102 31.6581 55.6243 30.7678 55.8511 29.7108L55.8828 29.5631L55.885 29.5529L55.8894 29.5328C56.1011 28.5483 56.2908 27.6665 56.4572 26.8867C56.6354 26.0606 56.7928 25.2544 56.9303 24.4665C57.0678 23.6807 57.1381 22.964 57.1381 22.3192C57.1381 21.8962 57.1 21.5616 57.024 21.3161C56.948 21.0705 56.8418 20.8787 56.703 20.7425C56.5655 20.6071 56.4055 20.5177 56.226 20.4756C56.0452 20.4353 55.8524 20.4162 55.6442 20.4162C55.4921 20.4162 55.3373 20.4184 55.1782 20.4257C55.0177 20.4314 54.8629 20.4348 54.7104 20.4348C54.5296 20.4348 54.3527 20.4257 54.1803 20.4045C54.0061 20.3845 53.8363 20.3398 53.6719 20.2717C53.5061 20.2036 53.3677 20.0947 53.2563 19.9441C53.1871 19.8498 53.1158 19.7543 53.0434 19.6571L53.0432 19.6568L52.9629 19.5492L52.9137 19.4829C52.7969 19.3267 52.6471 19.1866 52.4667 19.0642C52.2872 18.9406 52.0369 18.8802 51.7191 18.8802C50.765 18.8802 49.8259 19.0785 48.9059 19.476C47.9858 19.8734 47.1091 20.4084 46.2788 21.08C45.4485 21.7539 44.6832 22.5409 43.9847 23.4425C43.2848 24.345 42.6309 25.4145 42.0213 26.6524C41.836 27.0303 41.6702 27.3974 41.5137 27.7588C41.2175 27.9067 40.9093 28.0473 40.5875 28.1797C39.927 28.4491 39.2863 28.5853 38.6678 28.5853C38.4463 28.5853 38.2372 28.5446 38.0378 28.4621C37.8375 28.3818 37.6594 28.2434 37.5011 28.0478C37.3419 27.8521 37.215 27.5922 37.1191 27.2676C37.0218 26.9427 36.9745 26.5378 36.9745 26.0523C36.9745 25.7686 37.0077 25.4145 37.0775 24.9889C37.1461 24.5632 37.2561 24.02 37.4078 23.357C37.5599 22.6962 37.6695 22.1578 37.7389 21.7469C37.8075 21.3352 37.8415 21.0145 37.8415 20.7841C37.8415 20.4873 37.7858 20.2209 37.6757 19.984C37.5665 19.748 37.418 19.5484 37.2327 19.387C37.0466 19.2243 36.8304 19.0998 36.5824 19.0121C36.3348 18.9241 36.0801 18.8802 35.8179 18.8802C35.0615 18.8802 34.3943 19.0794 33.8165 19.4786C33.2387 19.876 32.7223 20.3663 32.2682 20.9468C31.8142 21.5274 31.38 22.2563 30.9679 23.134C30.5546 24.0118 30.211 24.7212 29.9361 25.2627H29.7092C29.6814 24.5728 29.7017 23.7705 29.7703 22.8498C29.8388 21.933 29.8737 21.2228 29.8737 20.7229C29.8737 20.3056 29.8631 19.9736 29.8428 19.7302C29.822 19.4881 29.7627 19.302 29.6668 19.174C29.5704 19.046 29.4228 18.9649 29.2238 18.9306C29.0231 18.8967 28.7446 18.8798 28.3869 18.8798C28.0712 18.8798 27.8059 18.8967 27.5928 18.9306C27.3793 18.9649 27.1998 19.0321 27.0561 19.1328C26.9111 19.2347 26.7838 19.3727 26.6741 19.5484C26.564 19.7246 26.4535 19.9606 26.3439 20.2583C26.1648 20.7039 25.9858 21.2705 25.8071 21.9595C25.6281 22.6485 25.4145 23.5093 25.167 24.5424C24.9194 25.5759 24.7156 26.5483 24.5586 27.4594C24.3999 28.3719 24.2619 29.267 24.1452 30.1443C24.1295 30.2621 24.1159 30.3765 24.1023 30.4908L24.1023 30.4909L24.1023 30.491L24.1023 30.4911L24.1023 30.4912L24.1022 30.4915C24.0937 30.5629 24.0853 30.6344 24.0763 30.7066C23.3326 31.3249 22.6164 31.8837 21.9289 32.3779C21.5986 32.6092 21.2582 32.8374 20.9076 33.0621C20.557 33.2869 20.2086 33.4882 19.8642 33.6652C19.5211 33.8418 19.1944 33.9815 18.8841 34.0835C18.575 34.1868 18.2894 34.2371 18.0277 34.2371C17.7593 34.2371 17.5347 34.1551 17.3543 33.9915C17.1735 33.8275 17.0294 33.6054 16.9215 33.3255C16.8145 33.0461 16.7367 32.7285 16.6907 32.3727C16.6434 32.0187 16.6204 31.6429 16.6204 31.2459C16.6204 30.9331 16.6417 30.6085 16.685 30.2744C16.7279 29.9399 16.7818 29.6106 16.8464 29.2908C16.9109 28.9693 16.9785 28.6725 17.0506 28.3983C17.1222 28.1254 17.1934 27.8942 17.2655 27.7024C17.5944 26.8281 18.3597 25.1689 19.5618 22.7231C20.3492 21.1273 21.0212 19.5107 21.5788 17.8793C22.1349 16.2466 22.6982 14.5957 23.269 12.9256C23.8402 11.2556 24.1448 9.45023 24.1833 7.51121C24.193 7.00313 24.197 6.50807 24.197 6.02603C24.197 5.25502 24.1346 4.50744 24.0117 3.78372C23.8875 3.05957 23.6845 2.42393 23.402 1.87507C23.1204 1.32838 22.7521 0.887554 22.2976 0.557369C21.8414 0.224581 21.2909 0.0588379 20.6446 0.0588379C19.7586 0.0588379 18.9 0.326544 18.0692 0.859352C17.2385 1.39259 16.4568 2.13323 15.7229 3.07736C14.9895 4.02236 14.3148 5.14351 13.698 6.44039C13.0822 7.73726 12.5795 9.15519 12.19 10.695C11.7996 12.2349 11.4357 13.6732 11.098 15.01C10.7593 16.3477 10.5692 17.8932 10.5285 19.6482C9.48204 19.7445 8.49789 19.9845 7.57653 20.3685C6.65383 20.7507 5.75634 21.3204 4.88228 22.0754C4.00821 22.8294 3.30614 23.6651 2.77648 24.5828C2.24639 25.5022 1.76492 26.3816 1.33165 27.2255C0.897936 28.0699 0.567676 28.9394 0.340871 29.8367C0.113624 30.7357 0 31.6225 0 32.5007C0 33.3216 0.10655 34.1178 0.319649 34.8875C0.533191 35.6576 0.856819 36.3449 1.29009 36.9515C1.72381 37.558 2.26672 38.044 2.92061 38.4093C3.57406 38.7746 4.3482 38.9569 5.24304 38.9569C5.87836 38.9569 6.50926 38.8536 7.13751 38.6445C7.76531 38.4375 8.38692 38.162 9.00102 37.8166C9.61512 37.4739 10.2089 37.0682 10.7819 36.6026C11.3544 36.1353 11.896 35.6442 12.4071 35.1292C12.7453 35.9605 13.1432 36.6282 13.6008 37.1294C14.0588 37.6318 14.5164 38.0145 14.974 38.2796C15.4325 38.5456 15.8547 38.7213 16.2424 38.8089C16.6297 38.894 16.9224 38.9374 17.1196 38.9374C17.4543 38.9374 17.823 38.8766 18.2253 38.7538C18.6276 38.6328 19.0423 38.4744 19.469 38.2805C19.8952 38.0874 20.3289 37.8657 20.7697 37.6136C21.21 37.3628 21.6287 37.1072 22.0293 36.8491C22.6111 36.4716 23.1987 36.0585 23.7915 35.6147C23.8066 35.8433 23.8256 36.0703 23.8521 36.2928C23.9149 36.7983 24.0382 37.2517 24.2244 37.6505C24.4096 38.0479 24.6749 38.3659 25.0188 38.602C25.3624 38.838 25.8169 38.956 26.381 38.956C26.629 38.956 26.8563 38.9126 27.0623 38.8245C27.2683 38.7373 27.4611 38.5842 27.6406 38.369C27.8188 38.1529 27.9947 37.8717 28.1667 37.5277C28.3378 37.1832 28.5213 36.7493 28.714 36.2217L32.4084 26.1118H32.7386C32.8491 26.9631 32.9942 27.803 33.1723 28.6339C33.3514 29.4648 33.6268 30.2146 33.9978 30.8827C34.3691 31.5505 34.8718 32.0911 35.5049 32.5024C36.1376 32.9155 36.9705 33.1212 38.0029 33.1212C38.5812 33.1212 39.1493 33.0365 39.7059 32.8673C39.8686 32.8188 40.0282 32.7609 40.1868 32.7033L40.2515 32.6799L40.2494 32.7216C40.2412 32.8854 40.2329 33.0499 40.2329 33.2123C40.2329 34.1117 40.3762 34.9192 40.6662 35.6346C40.9536 36.3501 41.3395 36.9571 41.8214 37.4535C42.3033 37.9507 42.8564 38.3325 43.4833 38.5981C44.1098 38.8636 44.7527 38.9964 45.4132 38.9964C46.037 38.9964 46.6621 38.8966 47.286 38.6965C47.9111 38.4957 48.5106 38.2379 49.0867 37.9238C49.6615 37.6101 50.192 37.2595 50.6783 36.8716C51.1633 36.4842 51.5723 36.1032 51.9056 35.7288C52.35 36.8118 52.8774 37.6366 53.4875 38.2054C54.0976 38.7738 54.8603 39.058 55.7733 39.058C56.5302 39.058 57.2888 38.8731 58.0457 38.5039C58.8013 38.1364 59.5109 37.6847 60.1714 37.1528C60.4813 36.902 60.7749 36.6451 61.0574 36.3839C61.2829 36.7823 61.5429 37.1424 61.8457 37.4543C62.3267 37.9516 62.8798 38.3334 63.5063 38.5989C64.1328 38.8645 64.7769 38.9972 65.4374 38.9972C66.0599 38.9972 66.6851 38.8974 67.3102 38.6974C67.9354 38.4965 68.5336 38.2388 69.1096 37.9247C69.6844 37.611 70.2145 37.2604 70.7013 36.8725C71.1867 36.485 71.5952 36.1041 71.9286 35.7297C72.3742 36.8126 72.8999 37.6374 73.5118 38.2063C74.1219 38.7746 74.8832 39.0588 75.798 39.0588C76.5549 39.0588 77.3118 38.874 78.0691 38.5048C78.826 38.1373 79.5338 37.6856 80.1948 37.1537C80.487 36.9168 80.7656 36.676 81.0308 36.4295C81.1339 36.6087 81.2439 36.784 81.3638 36.9515C81.797 37.558 82.3413 38.044 82.9938 38.4093C83.6477 38.7746 84.4219 38.9569 85.3176 38.9569C85.9525 38.9569 86.5843 38.8536 87.2125 38.6445C87.8403 38.4375 88.461 38.162 89.0742 37.8166C89.6901 37.4739 90.2825 37.0682 90.856 36.6026C91.4281 36.1353 91.9705 35.6442 92.4816 35.1292C92.8203 35.9605 93.2169 36.6282 93.6762 37.1294C94.1329 37.6318 94.5905 38.0145 95.0485 38.2796C95.5066 38.5456 95.9292 38.7213 96.3165 38.8089C96.7038 38.894 96.9961 38.9374 97.1946 38.9374C97.5288 38.9374 97.8971 38.8766 98.3007 38.7538C98.7017 38.6328 99.1164 38.4744 99.5431 38.2805C99.9702 38.0874 100.403 37.8657 100.845 37.6136C101.284 37.3628 101.704 37.1072 102.102 36.8491C103.053 36.2338 104.017 35.5301 104.993 34.7413C106.661 33.2222 108.208 32.3363 109.58 32.2408L109.609 32.2438C109.73 32.2562 109.925 32.2763 110.03 32.3163C110.03 32.3163 111.358 33.076 112.042 34.0518C112.065 34.0857 112.089 34.1104 112.115 34.1312L112.133 34.1501C112.15 34.1684 112.167 34.1867 112.186 34.2054C112.186 34.2065 112.185 34.2072 112.184 34.2081C112.183 34.2087 112.182 34.2093 112.181 34.2102L112.451 34.4905C112.757 34.8159 113.097 35.173 113.481 35.5622C113.482 35.5627 113.484 35.5638 113.485 35.565C113.487 35.5666 113.489 35.5685 113.49 35.5695C113.644 35.7249 113.803 35.8845 113.97 36.0499C117.44 39.4528 123.874 35.4134 123.874 35.4134C123.874 35.4134 123.45 33.5177 124 32.1749ZM9.86978 32.551C9.70442 32.791 9.52272 33.0209 9.32244 33.2431C9.1226 33.4648 8.9126 33.6622 8.69242 33.8353C8.47181 34.0093 8.24102 34.1503 8.00051 34.2575C7.75912 34.3664 7.51419 34.4189 7.2666 34.4189C6.7847 34.4189 6.39254 34.3673 6.09013 34.261C5.78684 34.1551 5.55341 34.018 5.3885 33.8492C5.22315 33.6796 5.10952 33.4895 5.04718 33.2791C4.98529 33.0669 4.95478 32.856 4.95478 32.6434C4.95478 31.9631 5.07858 31.2003 5.32572 30.356C5.57374 29.5125 5.93495 28.5038 6.40978 27.3332C6.88461 26.1621 7.47616 25.2188 8.18532 24.5038C8.89403 23.7888 9.70221 23.213 10.6112 22.7782C10.6249 22.7639 10.6386 22.9002 10.6523 23.1865C10.666 23.4729 10.6758 23.8391 10.6837 24.289C10.6903 24.7381 10.701 25.2362 10.7151 25.7807C10.7288 26.3248 10.743 27.0238 10.7562 27.8742C10.7704 28.725 10.7916 29.3594 10.8199 29.7742C10.8473 30.189 10.8822 30.4927 10.9242 30.6832C10.6072 31.3774 10.2566 32 9.86978 32.551ZM15.6274 23.6547V23.8591C16.3932 22.0606 17.0984 20.2682 17.7425 18.4828C18.0109 17.7218 18.2757 16.9278 18.5383 16.1021L18.5931 15.9297C18.8372 15.1618 19.0798 14.3989 19.32 13.6424C19.5777 12.8289 19.7966 12.0232 19.9748 11.2266C20.1534 10.4295 20.278 9.67238 20.3497 8.95561C20.4354 8.00974 20.4779 7.26086 20.4779 6.70592C20.4779 5.97613 20.4125 5.46892 20.2789 5.18603C20.1459 4.90271 19.9535 4.75996 19.702 4.75996C19.2541 4.75996 18.8482 5.03287 18.4848 5.58043C18.121 6.12756 17.8283 6.83262 17.6068 7.69691L17.3452 8.71799C17.1994 9.28704 17.0462 9.88486 16.8857 10.5124C16.6257 11.5259 16.4361 12.5191 16.3163 13.4914C16.1964 14.4629 16.1005 15.3393 16.0276 16.119L15.875 17.7821C15.8153 18.4529 15.7663 19.0998 15.7282 19.7228C15.6911 20.3455 15.6646 20.913 15.65 21.4267C15.6354 21.9404 15.6274 22.3878 15.6274 22.7717V23.6547ZM50.6894 29.3559C50.6337 29.7902 50.513 30.3361 50.3264 30.9882C50.1416 31.6412 49.8971 32.2733 49.5925 32.8847C49.2892 33.4969 48.9306 34.0206 48.5173 34.4545C48.1026 34.891 47.6419 35.1083 47.1321 35.1083C46.8156 35.1083 46.5529 35.0272 46.3465 34.8675C46.14 34.7074 45.9742 34.4979 45.8504 34.2406C45.7253 33.9833 45.64 33.6917 45.5909 33.3633C45.5436 33.0361 45.5188 32.6985 45.5188 32.3501C45.5188 31.7609 45.5993 31.1314 45.7567 30.4619C45.9141 29.7928 46.186 29.0153 46.572 28.1324C46.9566 27.2481 47.3496 26.5057 47.7493 25.9035C48.1472 25.3 48.5849 24.7646 49.0593 24.296C49.535 23.8282 50.0403 23.456 50.5775 23.1818C51.1129 22.9071 51.6634 22.77 52.2288 22.77L50.6894 29.3559ZM70.3502 30.9882C70.5377 30.3361 70.6575 29.7902 70.7119 29.3559L72.2531 22.77C71.6894 22.77 71.139 22.9071 70.6022 23.1818C70.0651 23.456 69.558 23.8282 69.0853 24.296C68.6096 24.7646 68.1715 25.3 67.7736 25.9035C67.3743 26.5057 66.9813 27.2481 66.5967 28.1324C66.2107 29.0153 65.9384 29.7928 65.781 30.4619C65.6222 31.1314 65.5431 31.7609 65.5431 32.3501C65.5431 32.6985 65.5679 33.0361 65.6165 33.3633C65.6642 33.6917 65.75 33.9833 65.8747 34.2406C65.9985 34.4979 66.1643 34.7074 66.3707 34.8675C66.5772 35.0272 66.8381 35.1083 67.1564 35.1083C67.6661 35.1083 68.1282 34.891 68.5415 34.4545C68.9549 34.0206 69.3148 33.4969 69.6181 32.8847C69.9209 32.2733 70.1654 31.6412 70.3502 30.9882ZM89.9474 32.551C89.7816 32.791 89.5981 33.0209 89.3996 33.2431C89.1998 33.4648 88.9894 33.6622 88.7674 33.8353C88.5472 34.0093 88.3173 34.1503 88.0759 34.2575C87.8354 34.3664 87.5905 34.4189 87.3434 34.4189C86.861 34.4189 86.4684 34.3673 86.1682 34.261C85.8636 34.1551 85.6297 34.018 85.4653 33.8492C85.3008 33.6796 85.1867 33.4895 85.1244 33.2791C85.0616 33.0669 85.032 32.856 85.032 32.6434C85.032 31.9631 85.1553 31.2003 85.4029 30.356C85.6505 29.5125 86.0135 28.5038 86.4861 27.3332C86.9618 26.1621 87.5529 25.2188 88.2625 24.5038C88.9708 23.7888 89.7794 23.213 90.6884 22.7782C90.7021 22.7639 90.7158 22.9002 90.7282 23.1865C90.7428 23.4729 90.7538 23.8391 90.7605 24.289C90.7662 24.7381 90.7782 25.2362 90.7919 25.7807C90.8051 26.3248 90.8193 27.0238 90.8339 27.8742C90.8476 28.725 90.8679 29.3594 90.8966 29.7742C90.924 30.189 90.9594 30.4927 91.001 30.6832C90.684 31.3774 90.3334 32 89.9474 32.551ZM95.7033 23.6547V23.8591C96.4695 22.0606 97.1738 20.2682 97.8193 18.4828C98.089 17.7218 98.3534 16.9278 98.616 16.1021L98.6702 15.9316C98.9145 15.163 99.1572 14.3995 99.3976 13.6424C99.6545 12.8289 99.8733 12.0232 100.052 11.2266C100.231 10.4295 100.356 9.67238 100.428 8.95561C100.513 8.00974 100.556 7.26086 100.556 6.70592C100.556 5.97613 100.489 5.46892 100.356 5.18603C100.224 4.90271 100.029 4.75996 99.7796 4.75996C99.3322 4.75996 98.9246 5.03287 98.5603 5.58043C98.1991 6.12756 97.9055 6.83262 97.684 7.69691C97.473 8.52435 97.2429 9.41953 96.9945 10.3859L96.962 10.5124C96.7025 11.5259 96.5137 12.5191 96.3939 13.4914C96.2745 14.4629 96.1768 15.3393 96.1048 16.119C96.0828 16.3569 96.0628 16.5739 96.0447 16.7698C96.0035 17.2163 95.9724 17.5538 95.9509 17.7821C95.8925 18.4529 95.8435 19.0998 95.8054 19.7228C95.7687 20.3455 95.7413 20.913 95.7281 21.4267C95.7117 21.9404 95.7033 22.3878 95.7033 22.7717V23.6547Z" fill="currentColor"/>
+</svg><span>Testsuite</span></a>
+    <nav class="tabs" aria-label="Schermen">
+      <a href="#starten">Test starten</a>
+      <a href="#tests">Alle tests</a>
+      <a href="#bezig">Bezig</a>
+      <a href="#rapport">Rapport</a>
+      <a href="#techniek">Techniek</a>
+    </nav>
+    <div class="who"><span class="avatar" role="img" aria-label="Freek van der Horst" title="Freek van der Horst">FH</span></div>
+  </div>
+</header>
+
+<main><div class="wrap">
+
+<!-- ================= STARTEN ================= -->
+<section class="view" id="v-starten" hidden>
+  <div class="head">
+    <span class="kicker">test.draad.nl</span>
+    <h1>Is het een <em class="r">topsite?</em></h1>
+    <p class="lead">Vul een adres in, kies een test en start. Je krijgt één score van 0 tot 100 en een rapport dat zo naar de klant kan.</p>
+  </div>
+
+  <div class="start-grid">
+    <form class="start card" id="startForm" novalidate>
+      <div class="field">
+        <label for="url">Adres van de site</label>
+        <input class="url-big" type="url" id="url" value="https://www.test.nl" autocomplete="url">
+        <label class="check" for="noindex"><input type="checkbox" id="noindex"> <span>Hoort niet vindbaar te zijn <span class="small">(bijvoorbeeld een testomgeving). Dan telt "onvindbaar voor Google" niet mee.</span></span></label>
+      </div>
+
+      <fieldset>
+        <legend class="legend">Welke test?</legend>
+        <div class="types">
+          <label class="type"><input type="radio" name="type" id="t-pagina" value="pagina"><b>Eén pagina</b><span class="dur">± 2 min</span><span class="what">Alleen het ingevoerde adres.</span></label>
+          <label class="type"><input type="radio" name="type" id="t-steekproef" value="steekproef" checked><b>Steekproef</b><span class="dur">± 5 min</span><span class="what">10 pagina's: home, vaste pagina's, één per sjabloon.</span></label>
+          <label class="type"><input type="radio" name="type" id="t-volledig" value="volledig"><b>Volledige scan</b><span class="dur">Hangt af van grootte</span><span class="what">Alle pagina's, plus een werklijst.</span></label>
+          <label class="type"><input type="radio" name="type" id="t-voorna" value="voorna"><b>Voor en na</b><span class="dur">± 10 min</span><span class="what">Twee adressen, dezelfde 10 pagina's.</span></label>
+        </div>
+      </fieldset>
+
+      <div class="field" id="secondUrl" hidden>
+        <label for="url2">Tweede adres (na)</label>
+        <input type="url" id="url2" value="https://test.test.nl" autocomplete="off">
+        <span class="hint">Beide adressen moeten dezelfde inhoud hebben, anders ziet de suite ook die verschillen.</span>
+      </div>
+
+      <div class="two">
+        <div class="field">
+          <label id="themeLbl">Thema's</label>
+          <details class="msel big" id="themeBox"><summary id="themeSum" aria-labelledby="themeLbl themeSum">Alle negen thema's</summary><div class="msel-pop" id="themePick" role="group" aria-labelledby="themeLbl"></div></details>
+          <span class="hint" id="themeHint">Alleen bij alle thema's krijg je een totaalcijfer.</span>
+        </div>
+        <div class="field">
+          <label for="extra">Extra pagina's in de steekproef</label>
+          <input type="text" id="extra" value="/contact, /vacatures" autocomplete="off">
+          <span class="hint">Maximaal vijf. De steekproef ligt daarna vast voor deze site.</span>
+        </div>
+      </div>
+
+      <div class="design-box">
+        <label class="check" for="withDesign"><input type="checkbox" id="withDesign" checked> <span><b>Vergelijk met het ontwerp in Studio</b><br><span class="small">Alleen de stijl: lettertype, kleuren, knoppen en afstanden. Zonder ontwerp vervalt het thema Ontwerp.</span></span></label>
+        <div class="studio-found" id="designFields">
+          <div class="sf-card">
+            <span class="sf-thumb" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="sf-meta">
+              <span><span class="tag ok">Gevonden in Studio</span></span>
+              <b>Test BV · Nieuwe website</b>
+              <span class="small">Prototype · 3 versies · www.test.nl staat bij dit project als live site</span>
+            </div>
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="studioProject">Project</label>
+              <select id="studioProject">
+                <option>Test BV · Nieuwe website</option>
+                <option>Zoek een ander project in Studio</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="studioVersion">Versie</label>
+              <select id="studioVersion">
+                <option>website-concept/v3 · nieuwste</option>
+                <option>website-concept/v2</option>
+                <option>website-concept/v1</option>
+              </select>
+              <span class="hint">Opgehaald uit Studio. Standaard de nieuwste versie.</span>
+            </div>
+          </div>
+          <div class="lock"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>Opgehaald met jouw Studio-toegang. Er is geen projectwachtwoord nodig.</div>
+        </div>
+      </div>
+
+      <div class="submit-row">
+        <button class="btn btn-accent" type="submit"><span id="submitLabel">Start de steekproef</span> <span class="pijl" aria-hidden="true"></span></button>
+        <span class="small" id="estimate"></span>
+      </div>
+    </form>
+
+    <aside style="display:grid;gap:1rem">
+      <div class="card recent">
+        <span class="kicker">Recente tests</span>
+        <ul id="recent"></ul>
+        <a class="more" href="#tests">Alle tests <span class="pijl" aria-hidden="true"></span></a>
+      </div>
+      <div class="dark mcp-card">
+        <span class="kicker" style="color:var(--on-dark-muted)">Of via je eigen Claude</span>
+        <p>De suite zit via een MCP-koppeling in Claude, achter dezelfde Google-login.</p>
+        <code>"Pak de testsuite en doe een steekproef op www.test.nl"</code>
+        <p class="small" style="color:var(--on-dark-muted)">Ook een test met ontwerp kan via Claude. Het ontwerp komt rechtstreeks uit Studio.</p>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= ALLE TESTS ================= -->
+<section class="view" id="v-tests" hidden>
+  <div class="list-head">
+    <div class="head">
+      <span class="kicker">Overzicht</span>
+      <h1>Alle tests</h1>
+    </div>
+    <a class="btn btn-accent" href="#starten">Nieuwe test <span class="pijl" aria-hidden="true"></span></a>
+  </div>
+
+  <div class="filters" role="search">
+    <input type="search" id="q" placeholder="Zoek op site" autocomplete="off" aria-label="Zoek op site">
+    <select id="ftype" aria-label="Soort test">
+      <option value="">Alle soorten</option><option>Eén pagina</option><option>Steekproef</option><option>Volledige scan</option><option>Voor en na</option>
+    </select>
+    <select id="fwho" aria-label="Van wie">
+      <option value="">Iedereen</option><option value="FH">Alleen mijn tests</option>
+    </select>
+  </div>
+
+  <div class="tbl-wrap">
+    <table class="tests">
+      <thead><tr><th>Score</th><th>Site</th><th>Test</th><th>Sinds vorige</th><th>Door</th><th>Datum</th></tr></thead>
+      <tbody id="testRows"></tbody>
+    </table>
+  </div>
+  <div class="list-foot small"><span id="testCount"></span><span>Rapporten blijven één jaar bewaard. Vergelijken kan alleen met een test van dezelfde soort.</span></div>
+</section>
+
+<!-- ================= BEZIG ================= -->
+<section class="view" id="v-bezig" hidden>
+  <div class="doek run-hero">
+    <div style="display:grid;gap:1rem;min-width:0">
+      <span class="kicker" style="color:var(--on-dark-muted)">Steekproef · www.test.nl · met ontwerp</span>
+      <h2>De suite meet. <em class="r">Je kunt dit scherm sluiten.</em></h2>
+      <div class="bar" role="progressbar" aria-label="Voortgang" aria-valuemin="0" aria-valuemax="100" aria-valuenow="58"><i style="width:58%"></i></div>
+      <p class="small" style="color:var(--on-dark-muted)">Gestart om 10:42. Je krijgt een melding als het rapport klaar is.</p>
+    </div>
+    <div class="pct" style="display:grid;gap:.5rem;justify-items:end">
+      <span id="runPct"></span>
+      <span class="small" style="color:var(--on-dark-muted)">procent klaar · nog ± 3 min</span>
+    </div>
+  </div>
+
+  <div class="phases">
+    <div class="phase done"><span class="st">Klaar</span><b>Pagina's vinden</b><span class="small">10 pagina's, 6 sjablonen</span></div>
+    <div class="phase done"><span class="st">Klaar</span><b>Site-checks</b><span class="small">HTTPS, headers, robots.txt, geheime bestanden</span></div>
+    <div class="phase busy"><span class="st">Bezig</span><b>Pagina's meten</b><span class="small num">6 van 10 pagina's</span></div>
+    <div class="phase busy"><span class="st">Bezig</span><b>Lighthouse</b><span class="small num">12 van 20 metingen</span></div>
+    <div class="phase wait"><span class="st">Wacht</span><b>Score</b><span class="small">internet.nl loopt nog</span></div>
+  </div>
+
+  <div class="sec">
+    <div class="legend-row"><span><i class="cell d"></i>Gemeten</span><span><i class="cell b"></i>Bezig</span><span><i class="cell"></i>Wacht</span><span>Eén vakje per thema, in de volgorde van het rapport</span></div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Pagina</th><th>Sjabloon</th><th>Thema's</th><th>Status</th></tr></thead>
+        <tbody id="pages"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- ================= RAPPORT ================= -->
+<section class="view" id="v-rapport" hidden>
+  <div class="rhead">
+    <div class="rmeta">
+      <div class="meta-line"><span class="pill-acc">Steekproef</span><span>10 pagina's</span><span>4 december 2026</span><span>Ontwerp: website-concept/v3</span><span>suite v1.0</span></div>
+      <h1>www.test.nl</h1>
+    </div>
+    <div class="actions">
+      <button class="btn btn-accent btn-sm" type="button" id="claudeBtn" aria-expanded="false" aria-controls="claudePanel">Loop dit rapport door met Claude <span class="pijl" aria-hidden="true"></span></button>
+      <button class="btn btn-line btn-sm" type="button">Pdf</button>
+      <button class="btn btn-line btn-sm" type="button">Klant-pdf</button>
+    </div>
+  </div>
+
+  <div class="claude-panel" id="claudePanel" hidden>
+    <b>Claude opent met dit rapport</b>
+    <p class="small">Via de MCP-koppeling leest je eigen Claude het rapport en doet vier dingen. Claude verandert het cijfer en de bevindingen nooit. Wat Claude toevoegt, staat paars gemarkeerd, met de bron.</p>
+    <ol>
+      <li><b>Ontwerp:</b> zeggen of een verschil een fout lijkt of een bewuste keuze, met feedback uit Studio als bron.</li>
+      <li><b>Mogelijk gemist:</b> dingen melden die de meetmachine niet zag.</li>
+      <li><b>Taal:</b> de moeilijkste zinnen aanwijzen.</li>
+      <li><b>Klantversie:</b> de tekst aanpassen voordat het naar de klant gaat.</li>
+    </ol>
+  </div>
+
+  <div class="a-grid">
+    <div class="doek a-score">
+      <span class="kicker" style="color:var(--on-dark-muted)">Score</span>
+      <div class="a-big"><span id="bigScore" role="img"></span><div class="score-label"><strong id="bigLabel"></strong><span>van 100 · topsite vanaf 90</span></div></div>
+      <div class="a-trend">
+        <div class="a-trend-h"><span>Laatste vier steekproeven</span><span><b id="delta"></b> t.o.v. 12 nov</span></div>
+        <svg class="spark" id="spark" viewBox="0 0 300 70" aria-hidden="true"></svg>
+      </div>
+      <p class="a-note">Gemiddelde van negen thema's, die allemaal even zwaar wegen. Geen blokkerende fouten.</p>
+    </div>
+    <div class="a-themes" id="tiles"></div>
+
+    <div class="card a-work">
+      <div class="work-h">
+        <h2>Werklijst</h2>
+        <span class="small" id="workCount"></span>
+      </div>
+      <div class="wfilters">
+        <input type="search" id="wq" placeholder="Zoek in bevindingen" aria-label="Zoek in bevindingen" autocomplete="off">
+        <details class="msel" id="wthemeBox"><summary id="wthemeSum">Alle thema's</summary><div class="msel-pop" id="wtheme" role="group" aria-label="Thema's"></div></details>
+        <div class="seg" role="group" aria-label="Status" id="wstatus">
+          <button type="button" data-v="" aria-pressed="true">Alle</button>
+          <button type="button" data-v="nieuw" aria-pressed="false">Nieuw</button>
+          <button type="button" data-v="open" aria-pressed="false">Nog open</button>
+          <button type="button" data-v="opgelost" aria-pressed="false">Opgelost</button>
+        </div>
+        <div class="sevf" role="group" aria-label="Ernst" id="wsev"></div>
+      </div>
+      <div class="active-f" id="activeF"></div>
+      <div id="workList"></div>
+    </div>
+
+    <div class="a-side">
+      <div class="card">
+        <div class="side-h"><h3>Sinds vorige test</h3><span class="small">12 nov</span></div>
+        <div class="diff3" id="diff3"></div>
+      </div>
+      <div class="card">
+        <div class="side-h"><h3>Goed om te weten</h3></div>
+        <ul class="note-list"><li><b>Snelheid</b> is gemeten in een test, niet bij echte bezoekers.</li><li><b>Toegankelijkheid</b> is geen officiële keuring. De computer vindt maar een deel van de fouten.</li></ul>
+      </div>
+      <div class="card">
+        <div class="side-h"><h3>Telt niet mee</h3></div>
+        <ul class="note-list"><li><b>Inhoud:</b> 7 mogelijke spelfouten op 4 pagina's, leesbaarheid 52 (redelijk moeilijk).</li><li><b>Niet getest:</b> formulier op /contact (reCAPTCHA), echte Safari op iPhone, de drie WebMCP-controles.</li></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= TECHNIEK ================= -->
+<section class="view" id="v-techniek" hidden>
+  <div class="head">
+    <span class="kicker">Technisch plan · versie 1 · 4 december 2026</span>
+    <h1>Zelfde stack als <em class="r">Studio</em></h1>
+    <p class="lead">Laravel met Inertia en React, Google-login en een MCP-koppeling. De metingen doet één Node-runner met Playwright, axe-core en Lighthouse. Geen AI in de suite zelf.</p>
+  </div>
+
+  <div class="stack-grid">
+    <div><small>App</small><b>Laravel 13 · PHP 8.4</b></div>
+    <div><small>Frontend</small><b>Inertia 2 + React · Vite 8 · Tailwind 4</b></div>
+    <div><small>Login</small><b>Google via Socialite, alleen @draad.nl</b></div>
+    <div><small>Data</small><b>MySQL 8.4 · Redis</b></div>
+    <div><small>Wachtrij</small><b>Horizon: browser, lighthouse, http</b></div>
+    <div><small>Metingen</small><b>Playwright 1.65 · axe-core 4.14 · Lighthouse 13.7</b></div>
+    <div><small>Claude</small><b>laravel/mcp op /mcp, OAuth met Google</b></div>
+    <div><small>Pdf</small><b>Printpagina, gerenderd door Playwright</b></div>
+  </div>
+
+  <div class="sec">
+    <h2>Hoe het in elkaar zit</h2>
+    <div class="arch">
+      <div class="arch-col">
+        <span class="kicker">Wie start een test</span>
+        <div class="node l"><b>Medewerker</b><span>Op test.draad.nl. De suite vindt het ontwerp zelf in Studio, via het domein.</span></div>
+        <div class="node l"><b>Je eigen Claude</b><span>Via de MCP-koppeling: test starten, ook met ontwerp, rapport lezen, notities toevoegen. Verandert nooit het cijfer.</span></div>
+      </div>
+      <div class="arch-col">
+        <span class="kicker">test.draad.nl</span>
+        <div class="node d"><b>Laravel-app</b><span>Schermen, MCP, score-engine, rapport, bewuste keuzes, bewaartermijn van een jaar.</span><div class="chips"><i>Inertia + React</i><i>/mcp</i><i>ScoreRun</i><i>MySQL</i></div></div>
+        <div class="node d"><b>Horizon-workers</b><span>Per pagina één job. Maximaal 3 runs tegelijk, de rest wacht in de rij.</span><div class="chips"><i>browser × 6</i><i>lighthouse × 3</i><i>http × 10</i></div></div>
+        <div class="node a"><b>node runner/cli.mjs</b><span>JSON erin, JSON eruit. Chromium, Firefox, WebKit en Edge op 375, 768 en 1440 pixels.</span></div>
+      </div>
+      <div class="arch-col">
+        <span class="kicker">Waar de suite naar kijkt</span>
+        <div class="node l"><b>De geteste site</b><span>Alleen de openbare kant en het inlogscherm. Maximaal 2 verzoeken tegelijk, herkenbare bot.</span></div>
+        <div class="node o"><b>internet.nl</b><span>Batch API voor HTTPS en beveiliging. Toegang aanvragen.</span></div>
+        <div class="node o"><b>Studio-API</b><span>Project bij het domein, ontwerppagina's als links die 15 minuten geldig zijn. Studio controleert of de medewerker bij het project mag.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>Van adres tot score</h2>
+    <div class="flow"><span>Pagina's vinden</span><i></i><span>Per pagina meten</span><i></i><span>Lighthouse</span><i></i><span>Site-checks</span><i></i><span class="end">Score en rapport</span></div>
+    <p class="small">De steekproef kiest één pagina per sjabloon, op basis van body-classes of de DOM-structuur, en onthoudt die keuze per site. De score is gewogen naar ernst: kritiek 10, hoog 5, middel 2, laag 1. Drie blokkerende fouten houden het totaal op 69 of lager.</p>
+  </div>
+
+  <div class="sec">
+    <h2>Meters per thema</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Thema</th><th>Hoe</th><th>Meter</th></tr></thead>
+        <tbody id="meters"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>Bouwen in blokken</h2>
+    <p class="small">Ongeveer 48 werkdagen. In rood: de eerste bruikbare versie, na ongeveer 2,5 week.</p>
+    <div class="timeline" id="timeline"></div>
+  </div>
+
+  <div class="sec">
+    <h2>Nog te beslissen</h2>
+    <ul class="open-list">
+      <li><b>Studio-API bouwen</b>Twee endpoints in Studio: project bij domein en ontwerplinks per versie. Kan het Studio-team dit oppakken?</li>
+      <li><b>internet.nl</b>Toegang tot de Batch API aanvragen. Anders een eigen installatie of testssl.sh.</li>
+      <li><b>Echte Safari</b>BrowserStack in fase 2, of blijft WebKit genoeg?</li>
+      <li><b>Server</b>Worker bij dezelfde hoster als Studio? Database delen?</li>
+      <li><b>Ontwerp bijhouden</b>In Studio of in de repository van het project.</li>
+    </ul>
+  </div>
+</section>
+
+</div></main>
+
+<script>
+(function(){
+/* 5×7 dot-matrix, zoals de cijfers op draad.nl */
+var G={"0":["01110","10001","10011","10101","11001","10001","01110"],"1":["00100","01100","00100","00100","00100","00100","01110"],"2":["01110","10001","00001","00010","00100","01000","11111"],"3":["11111","00010","00100","00010","00001","10001","01110"],"4":["00010","00110","01010","10010","11111","00010","00010"],"5":["11111","10000","11110","00001","00001","10001","01110"],"6":["00110","01000","10000","11110","10001","10001","01110"],"7":["11111","00001","00010","00100","01000","01000","01000"],"8":["01110","10001","10001","01110","10001","10001","01110"],"9":["01110","10001","10001","01111","00001","00010","01100"]};
+function dots(str,o){
+  o=o||{};var px=o.px||6,on=o.on||"#faf4ef",off=o.off||"#ffffff1c";
+  var ch=String(str).split(""),w=(ch.length*6-1)*px,h=7*px,s=px*.78,r=px*.12,out="";
+  ch.forEach(function(c,i){var g=G[c];for(var y=0;y<7;y++)for(var x=0;x<5;x++)
+    out+='<rect x="'+((i*6+x)*px)+'" y="'+(y*px)+'" width="'+s+'" height="'+s+'" rx="'+r+'" fill="'+(g[y][x]==="1"?on:off)+'"/>';});
+  return '<svg class="dots" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" aria-hidden="true">'+out+'</svg>';
+}
+var LIGHT={on:"#141210",off:"#e2d3c8"};
+function lt(n,px,on){return dots(n,{px:px,on:on||LIGHT.on,off:LIGHT.off})}
+
+/* voorbeelddata (verzonnen) */
+var THEMES=[
+ {k:"Ontwerp",s:88,sub:"Studio-ontwerp, 3 breedtes",passed:21,f:[
+   {t:"Kleur van de primaire knop wijkt af",sev:"middel",st:"open",where:"Alle pagina's · 375, 768 en 1440 px",sw:[["Ontwerp","#E9513A"],["Site","#D23E28"]],cmp:["ΔE 4,1, de grens is 3"],fix:"Zet de knopkleur gelijk aan de kleur uit het ontwerp, of vink aan dat dit een bewuste keuze is.",wv:true},
+   {t:"Minder ruimte tussen secties op mobiel",sev:"laag",st:"nieuw",where:"Home, Over ons, Nieuws · 375 px",cmp:["Ontwerp 48 px","Site 32 px"],fix:"Gebruik de sectie-afstand uit het ontwerp, of vink aan dat dit een bewuste keuze is.",wv:true,
+    claude:"De klant vroeg op 12 november in Studio om minder witruimte op mobiel. Dit lijkt een bewuste keuze. Bron: Studio, reactie op de homepage, feedbackronde 2."}]},
+ {k:"Schermen en browsers",s:95,sub:"Chrome, Firefox, WebKit, Edge",passed:34,f:[
+   {t:"Menutekst afgesneden",sev:"middel",st:"open",where:"WebKit (Safari-engine) · 768 px · 2 pagina's",fix:"Het menu-item \"Werken bij\" past niet op tabletbreedte. Laat de tekst afbreken of klap het menu eerder in."}]},
+ {k:"Werking",s:100,sub:"Links, 404, scripts, formulieren",passed:18,f:[]},
+ {k:"Snelheid",s:91,sub:"Lighthouse mobiel en desktop",passed:12,f:[
+   {t:"Grote afbeelding bovenaan laadt traag op mobiel",sev:"middel",st:"open",where:"Home, Projecten · LCP 2,9 s op mobiel",fix:"Lever de afbeelding als WebP of AVIF, in de maat waarop hij getoond wordt, en laad hem met hoge prioriteit."}]},
+ {k:"Toegankelijkheid",s:84,sub:"WCAG 2.2, niveau A en AA",passed:41,f:[
+   {t:"Contrast van tekst te laag",sev:"hoog",st:"open",where:"3 pagina's · footer en datumlabels · 2,9:1",fix:"Gewone tekst heeft minstens 4,5:1 contrast nodig. Maak de grijze tekst donkerder."},
+   {t:"Afbeeldingen zonder alt-tekst",sev:"hoog",st:"nieuw",where:"Nieuws · 6 afbeeldingen",fix:"Geef elke afbeelding die iets betekent een korte beschrijving. Decoratieve afbeeldingen krijgen een lege alt."},
+   {t:"Focus niet zichtbaar op de zoekknop",sev:"middel",st:"open",where:"Alle pagina's",fix:"Wie met het toetsenbord werkt, moet zien waar de focus staat. Geef de knop een duidelijke focusrand."}]},
+ {k:"Veiligheid en privacy",s:100,sub:"internet.nl, headers, cookies",passed:16,f:[]},
+ {k:"Vindbaar in Google",s:93,sub:"Titels, sitemap, redirects",passed:22,f:[
+   {t:"Twee pagina's met dezelfde titel",sev:"middel",st:"open",where:"/nieuws en /nieuws/archief",fix:"Geef elke pagina een eigen titel die zegt waar de pagina over gaat."},
+   {t:"Omweg via twee redirects",sev:"laag",st:"open",where:"http://test.nl → https://test.nl → https://www.test.nl",fix:"Stuur in één stap door naar het definitieve adres."}]},
+ {k:"Vindbaar in AI",s:80,sub:"AI-bots, inhoud zonder scripts",passed:9,f:[
+   {t:"ClaudeBot en GPTBot geblokkeerd in robots.txt",sev:"hoog",st:"open",where:"robots.txt · ook PerplexityBot",fix:"Wil de klant gevonden worden in AI-zoekmachines, haal deze bots dan uit de blokkade in robots.txt."},
+   {t:"Geen gestructureerde gegevens over de organisatie",sev:"laag",st:"open",where:"Home",fix:"Voeg JSON-LD van het type Organization toe, met naam, logo en contactgegevens."}]},
+ {k:"Bruikbaar voor AI-agents",s:55,sub:"Lighthouse Agentic Browsing",passed:3,f:[
+   {t:"Knoppen zonder naam",sev:"hoog",st:"open",where:"4 knoppen · slider en menu",fix:"Een AI-agent moet weten wat een knop doet. Geef knoppen met alleen een icoon een aria-label."},
+   {t:"Pagina verschuift tijdens het laden",sev:"middel",st:"nieuw",where:"Home · CLS 0,18",fix:"Geef afbeeldingen en de cookiebanner vaste afmetingen, zodat de rest niet verspringt."},
+   {t:"Geen llms.txt",sev:"laag",st:"open",where:"Site",fix:"Een llms.txt is nog geen vaste standaard, maar helpt agents de site te begrijpen. Telt licht mee."}]}
+];
+var total=Math.round(THEMES.reduce(function(a,t){return a+t.s},0)/THEMES.length);
+function label(s){return s>=90?"Topsite":s>=75?"Goed":s>=50?"Aandacht nodig":"Onvoldoende"}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function $(id){return document.getElementById(id)}
+
+/* rapport */
+var HIST=[[72,"8 sep"],[76,"1 okt"],[81,"12 nov"],[total,"4 dec"]];
+var SOLVED=[[5,"Geen HSTS-header","hoog","Hele site"],[5,"YouTube-cookie vóór toestemming","hoog","Home, Projecten"],[4,"Afbeelding zonder alt op de homepage","middel","Home"],[2,"Kapotte link naar /team","middel","Footer, alle pagina's"],[6,"Geen sitemap.xml","middel","Site"]];
+var W={kritiek:10,hoog:5,middel:2,laag:1},SEV={kritiek:"Kritiek",hoog:"Hoog",middel:"Middel",laag:"Laag"},STN={nieuw:"Nieuw",open:"Nog open",opgelost:"Opgelost"};
+var low=THEMES.slice().sort(function(a,b){return a.s-b.s})[0];
+var ALL=[];THEMES.forEach(function(t,i){t.f.forEach(function(f,j){ALL.push(Object.assign({ti:i,id:i+"-"+j},f))})});
+SOLVED.forEach(function(s,j){ALL.push({ti:s[0],id:"s"+j,t:s[1],sev:s[2],where:s[3],st:"opgelost"})});
+ALL.sort(function(a,b){return((a.st==="opgelost")-(b.st==="opgelost"))||(W[b.sev]-W[a.sev])||(THEMES[a.ti].s-THEMES[b.ti].s)});
+
+$("bigScore").innerHTML=dots(total,{px:11});
+$("bigScore").setAttribute("aria-label","Score "+total+" van 100");
+$("bigLabel").textContent=label(total);
+$("delta").textContent="+"+(total-HIST[2][0]);
+(function(){var w=300,h=70,pad=10,min=60,max=100,svg="";
+  function x(i){return pad+i*(w-2*pad)/(HIST.length-1)} function y(v){return h-pad-(v-min)/(max-min)*(h-2*pad-12)}
+  var y90=y(90);svg+='<line x1="0" x2="'+w+'" y1="'+y90+'" y2="'+y90+'" stroke="#faf4ef" stroke-opacity=".25" stroke-dasharray="3 4"/><text x="0" y="'+(y90-4)+'" text-anchor="start" font-size="10" fill="#cbbfb6" font-family="Hanken Grotesk,sans-serif">90</text>';
+  var d=HIST.map(function(p,i){return(i?"L":"M")+x(i)+" "+y(p[0])}).join(" ");
+  svg+='<path d="'+d+' L'+x(HIST.length-1)+' '+h+' L'+x(0)+' '+h+' Z" fill="#faf4ef" fill-opacity=".08"/><path d="'+d+'" fill="none" stroke="#faf4ef" stroke-width="2.5" stroke-linejoin="round"/>';
+  HIST.forEach(function(p,i){var last=i===HIST.length-1;svg+='<circle cx="'+x(i)+'" cy="'+y(p[0])+'" r="'+(last?5:3)+'" fill="'+(last?"#e9bd3a":"#faf4ef")+'"/><text x="'+x(i)+'" y="'+(y(p[0])-9)+'" text-anchor="'+(i===0?"start":last?"end":"middle")+'" font-size="11" font-weight="700" fill="#faf4ef" font-family="Hanken Grotesk,sans-serif">'+p[0]+'</text>'});
+  $("spark").innerHTML=svg;})();
+
+var FL={q:"",t:[],st:"",sev:[]};
+$("wtheme").innerHTML=THEMES.map(function(t,i){var n=ALL.filter(function(f){return f.ti===i&&f.st!=="opgelost"}).length;return '<label><input type="checkbox" value="'+i+'">'+t.k+'<span>'+(n||"")+'</span></label>'}).join("")+'<label class="msel-all"><button type="button" class="linkbtn" data-tall="1">Alle thema\'s tonen</button></label>';
+$("wsev").innerHTML=["hoog","middel","laag"].map(function(s){var n=ALL.filter(function(f){return f.sev===s&&f.st!=="opgelost"}).length;return '<button type="button" data-s="'+s+'" aria-pressed="false"><i class="sev '+s+'"></i>'+SEV[s]+' <span>'+n+'</span></button>'}).join("");
+
+function frow(f){
+  var parts=(f.sw||[]).map(function(c){return '<span><i class="sw" style="background:'+c[1]+'"></i>'+c[0]+' '+c[1]+'</span>'}).concat((f.cmp||[]).map(function(c){return '<span>'+esc(c)+'</span>'}));
+  var more=f.fix?'<details><summary>Zo los je het op</summary><p>'+esc(f.fix)+'</p>'+(f.wv?'<label class="check" for="wv-'+f.id+'"><input type="checkbox" id="wv-'+f.id+'"> <span>Bewuste keuze <span class="small">(met bron; telt dan niet meer mee, ook niet bij een hertest)</span></span></label>':'')+'</details>':'';
+  return '<div class="frow '+f.st+'"><span class="stripe '+f.sev+'"></span><div class="fbody"><b>'+esc(f.t)+'</b><span class="fwhere">'+THEMES[f.ti].k+' · '+esc(f.where)+'</span>'+
+    (parts.length?'<div class="f-cmp">'+parts.join("")+'</div>':'')+
+    (f.claude?'<div class="note-claude"><span><span class="tag claude">Van Claude</span></span><span>'+esc(f.claude)+'</span></div>':'')+more+'</div>'+
+    '<div class="fside"><span class="tag '+f.sev+'">'+SEV[f.sev]+'</span>'+(f.st==="nieuw"?'<span class="tag nieuw">Nieuw</span>':f.st==="opgelost"?'<span class="tag ok">Opgelost</span>':'')+'</div></div>';
+}
+function renderReport(){
+  var ti=FL.t;
+  $("tiles").innerHTML=THEMES.map(function(t,i){var fs=ALL.filter(function(f){return f.ti===i&&f.st!=="opgelost"});
+    var isLow=t===low,on=isLow?"#faf4ef":"#141210",off=isLow?"#ffffff1c":"#e2d3c8";
+    return '<button class="ttile'+(isLow?" low":"")+'" type="button" data-t="'+i+'" aria-pressed="'+(ti.indexOf(i)>-1)+'">'+(isLow?'<span class="win">Grootste winst</span>':'')+
+     '<span class="nm">'+t.k+'</span><span class="row">'+dots(t.s,{px:3.2,on:on,off:off})+'<span class="pips">'+(fs.length?fs.map(function(f){return '<i class="sev '+f.sev+'"></i>'}).join(""):'In orde')+'</span></span>'+
+     '<span class="meter"><i style="width:'+t.s+'%"></i></span></button>';}).join("");
+  $("tiles").className="a-themes"+(ti.length?" has-sel":"");
+  var q=FL.q.toLowerCase();
+  var list=ALL.filter(function(f){return(!ti.length||ti.indexOf(f.ti)>-1)&&(!FL.st||f.st===FL.st)&&(!FL.sev.length||FL.sev.indexOf(f.sev)>-1)&&(!q||(f.t+" "+f.where+" "+(f.fix||"")).toLowerCase().indexOf(q)>-1)});
+  $("workList").innerHTML=list.length?list.map(frow).join(""):'<p class="empty-w">Geen bevindingen met deze filters. <button type="button" class="linkbtn" data-clear="1">Wis filters</button></p>';
+  var open=list.filter(function(f){return f.st!=="opgelost"}).length;
+  $("workCount").textContent=list.length+" bevinding"+(list.length===1?"":"en")+(open!==list.length?" · "+open+" nog te doen":"");
+  var act=[];
+  ti.forEach(function(i){act.push(['th:'+i,THEMES[i].k])});
+  if(FL.st)act.push(['st',STN[FL.st]]);
+  FL.sev.forEach(function(s){act.push(['sev:'+s,SEV[s]])});
+  if(FL.q)act.push(['q','"'+FL.q+'"']);
+  $("activeF").innerHTML=act.length?act.map(function(a){return '<button type="button" class="chip-x" data-rm="'+a[0]+'">'+esc(a[1])+' <span aria-hidden="true">×</span></button>'}).join("")+'<button type="button" class="linkbtn" data-clear="1">Wis alles</button>':'<span class="small">Gesorteerd op ernst. Klik een thema of een getal om te filteren.</span>';
+  document.querySelectorAll("#wtheme input").forEach(function(c){c.checked=ti.indexOf(+c.value)>-1});
+  $("wthemeSum").textContent=!ti.length?"Alle thema's":ti.length===1?THEMES[ti[0]].k:ti.length+" thema's";
+  document.querySelectorAll("#wstatus button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===FL.st))});
+  document.querySelectorAll("#wsev button").forEach(function(b){b.setAttribute("aria-pressed",String(FL.sev.indexOf(b.dataset.s)>-1))});
+  document.querySelectorAll("#diff3 button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.st===FL.st))});
+}
+var cnt=function(s){return ALL.filter(function(f){return f.st===s}).length};
+$("diff3").innerHTML=[["opgelost","Opgelost","#2f7a4f"],["nieuw","Nieuw","#141210"],["open","Nog open","#a9291e"]].map(function(d){return '<button type="button" data-st="'+d[0]+'" aria-pressed="false">'+dots(cnt(d[0]),{px:4,on:d[2],off:"#e2d3c8"})+'<span>'+d[1]+'</span></button>'}).join("");
+function clearAll(){FL={q:"",t:[],st:"",sev:[]};$("wq").value="";renderReport();}
+$("tiles").addEventListener("click",function(e){var b=e.target.closest("[data-t]");if(!b)return;var i=+b.dataset.t,k=FL.t.indexOf(i);if(k>-1)FL.t.splice(k,1);else FL.t.push(i);renderReport();});
+$("wtheme").addEventListener("change",function(){FL.t=[].map.call(this.querySelectorAll("input:checked"),function(c){return +c.value});renderReport();});
+$("wq").addEventListener("input",function(){FL.q=this.value.trim();renderReport();});
+$("wstatus").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;FL.st=b.dataset.v;renderReport();});
+$("wsev").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;var s=b.dataset.s,i=FL.sev.indexOf(s);i>-1?FL.sev.splice(i,1):FL.sev.push(s);renderReport();});
+$("diff3").addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;FL.st=FL.st===b.dataset.st?"":b.dataset.st;renderReport();$("workList").scrollIntoView({behavior:"smooth",block:"nearest"});});
+document.addEventListener("click",function(e){
+  var r=e.target.closest("[data-rm]");if(r){var k=r.dataset.rm;if(k.slice(0,3)==="th:")FL.t.splice(FL.t.indexOf(+k.slice(3)),1);else if(k==="st")FL.st="";else if(k==="q"){FL.q="";$("wq").value="";}else FL.sev.splice(FL.sev.indexOf(k.slice(4)),1);renderReport();return;}
+  if(e.target.closest("[data-clear]"))clearAll();
+  if(e.target.closest("[data-tall]")){FL.t=[];renderReport();}
+  document.querySelectorAll(".msel[open]").forEach(function(d){if(!d.contains(e.target))d.open=false});
+});
+renderReport();
+$("claudeBtn").addEventListener("click",function(){var p=$("claudePanel");p.hidden=!p.hidden;this.setAttribute("aria-expanded",String(!p.hidden));});
+
+/* starten */
+$("themePick").innerHTML=THEMES.map(function(t,i){return '<label><input type="checkbox" value="'+i+'" checked>'+t.k+'</label>'}).join("")+'<label class="msel-all"><button type="button" class="linkbtn" id="themeAll">Alles uit</button></label>';
+function syncThemes(){var c=[].filter.call($("themePick").querySelectorAll("input"),function(x){return x.checked}),n=c.length,all=n===THEMES.length;
+  $("themeSum").textContent=all?"Alle negen thema's":!n?"Kies minstens één thema":n===1?"Alleen "+THEMES[+c[0].value].k:n<4?c.map(function(x){return THEMES[+x.value].k}).join(", "):n+" thema's";
+  $("themeHint").textContent=all?"Alleen bij alle thema's krijg je een totaalcijfer.":!n?"Zonder thema valt er niets te testen.":"Geen totaalcijfer, wel een cijfer per gekozen thema.";
+  $("themeAll").textContent=all?"Alles uit":"Alles aan";}
+$("themePick").addEventListener("change",syncThemes);
+$("themeAll").addEventListener("click",function(){var on=this.textContent==="Alles aan";$("themePick").querySelectorAll("input").forEach(function(x){x.checked=on});syncThemes();});
+var RECENT=[[93,"openstad.voorbeeldstad.nl","Steekproef · 2 dec"],[71,"www.bakkerij-voorbeeld.nl","Eén pagina · 1 dec"],[87,"www.test.nl","Steekproef · 12 nov"],[64,"portal.voorbeeld.nl","Alleen Toegankelijkheid · 10 nov"]];
+$("recent").innerHTML=RECENT.map(function(r){
+  return '<li><a class="r-item" href="#rapport"><span class="r-score">'+dots(r[0],{px:3})+'</span><span class="r-meta"><b>'+r[1]+'</b><span>'+r[2]+' · '+label(r[0])+'</span></span></a></li>';}).join("");
+var form=$("startForm");
+var NAMES={pagina:"Test één pagina",steekproef:"Start de steekproef",volledig:"Start de volledige scan",voorna:"Start voor en na"};
+var EST={pagina:"Klaar in ongeveer 2 minuten",steekproef:"Klaar in ongeveer 5 minuten",volledig:"De duur hangt af van het aantal pagina's",voorna:"Klaar in ongeveer 10 minuten"};
+function syncForm(){
+  var v=form.querySelector("input[name=type]:checked").value,d=$("withDesign").checked;
+  $("secondUrl").hidden=v!=="voorna";
+  $("designFields").hidden=!d;
+  $("submitLabel").textContent=NAMES[v];
+  $("estimate").textContent=EST[v]+(d&&v!=="volledig"?", met ontwerp een paar minuten langer.":".");
+}
+form.addEventListener("change",syncForm);syncForm();
+form.addEventListener("submit",function(e){e.preventDefault();location.hash="bezig";});
+
+/* alle tests */
+var TESTS=[
+ {st:"bezig",site:"www.test.nl",pl:"WordPress",type:"Steekproef",th:"Alle thema's, met ontwerp",by:"FH",date:"Vandaag 10:42",href:"#bezig"},
+ {st:"wacht",pos:"2e in de rij",site:"www.zwembad-voorbeeld.nl",pl:"WordPress",type:"Eén pagina",th:"Alle thema's",by:"NN",date:"Vandaag 10:44",href:"#bezig"},
+ {s:87,prev:81,prevDate:"12 nov",site:"www.test.nl",pl:"WordPress",type:"Steekproef",th:"Alle thema's, 10 pagina's",by:"FH",date:"4 dec"},
+ {s:93,site:"openstad.voorbeeldstad.nl",pl:"OpenStad",type:"Steekproef",th:"Alle thema's, 10 pagina's",by:"CS",date:"2 dec"},
+ {vn:[78,84],site:"openstad.voorbeeldstad.nl",pl:"OpenStad · live en test",type:"Voor en na",th:"NLDS-update, 10 pagina's",by:"RP",date:"2 dec"},
+ {s:71,site:"www.bakkerij-voorbeeld.nl",pl:"WordPress",type:"Eén pagina",th:"Alle thema's, 1 pagina",by:"GG",date:"1 dec"},
+ {s:58,cap:"Max. 69: geen HTTPS",site:"www.oude-site-voorbeeld.nl",pl:"Overname",type:"Steekproef",th:"Alle thema's, 10 pagina's",by:"FH",date:"30 nov"},
+ {s:91,prev:88,prevDate:"3 nov",site:"www.festival-voorbeeld.nl",pl:"Maatwerk",type:"Volledige scan",th:"Alle thema's, 214 pagina's",by:"LV",date:"28 nov"},
+ {s:64,theme:true,site:"portal.voorbeeld.nl",pl:"Portal · openbare kant",type:"Steekproef",th:"Alleen Toegankelijkheid",by:"RP",date:"28 nov"},
+ {s:81,prev:84,prevDate:"1 okt",site:"www.museum-voorbeeld.nl",pl:"WordPress",type:"Steekproef",th:"Alle thema's, 10 pagina's",by:"NN",date:"25 nov"}
+];
+function scoreCell(t){
+  if(t.st==="bezig")return '<span class="state"><i class="cell b"></i>Bezig</span>';
+  if(t.st==="wacht")return '<span class="state"><i class="cell"></i>'+t.pos+'</span>';
+  if(t.vn)return '<span class="sc">'+dots(t.vn[1],{px:3})+'</span>';
+  return '<span class="sc">'+dots(t.s,{px:3})+'</span>';
+}
+function deltaCell(t){
+  if(t.vn)return '<span class="delta up">'+t.vn[0]+' → '+t.vn[1]+'</span><span class="small" style="display:block">voor en na</span>';
+  if(t.prev==null)return '<span class="delta none">Eerste test</span>';
+  var d=t.s-t.prev;return '<span class="delta '+(d>=0?"up":"down")+'">'+(d>=0?"+":"−")+Math.abs(d)+'</span><span class="small" style="display:block">t.o.v. '+t.prevDate+'</span>';
+}
+function renderTests(){
+  var q=$("q").value.trim().toLowerCase(),ft=$("ftype").value,fw=$("fwho").value;
+  var rows=TESTS.filter(function(t){return (!q||t.site.indexOf(q)>-1)&&(!ft||t.type===ft)&&(!fw||t.by===fw)});
+  $("testRows").innerHTML=rows.length?rows.map(function(t){
+    var lbl=t.st?"":(t.theme?"Themascore":label(t.vn?t.vn[1]:t.s));
+    return '<tr data-href="'+(t.href||"#rapport")+'"><td>'+scoreCell(t)+'</td>'+
+      '<td class="t-site"><a href="'+(t.href||"#rapport")+'"><b>'+esc(t.site)+'</b></a><span>'+esc(t.pl)+(lbl?' · '+lbl:'')+'</span>'+(t.cap?'<span class="cap">'+esc(t.cap)+'</span>':'')+'</td>'+
+      '<td><b>'+t.type+'</b><span class="small" style="display:block">'+esc(t.th)+'</span></td>'+
+      '<td>'+(t.st?'<span class="delta none">–</span>':deltaCell(t))+'</td>'+
+      '<td><span class="ini" title="'+t.by+'">'+t.by+'</span></td>'+
+      '<td style="white-space:nowrap">'+t.date+'</td></tr>';
+  }).join(""):'<tr><td colspan="6" class="empty">Geen tests gevonden. Pas de filters aan of start een nieuwe test.</td></tr>';
+  $("testCount").textContent=rows.length+" van "+TESTS.length+" tests";
+}
+["q","ftype","fwho"].forEach(function(id){$(id).addEventListener("input",renderTests)});
+$("testRows").addEventListener("click",function(e){var tr=e.target.closest("tr[data-href]");if(tr&&!e.target.closest("a"))location.hash=tr.dataset.href.slice(1);});
+renderTests();
+
+/* bezig */
+var PAGES=[["/","Home",9],["/over-ons","Pagina",9],["/projecten","Overzicht",9],["/projecten/nieuwbouw-oost","Project",9],["/nieuws","Overzicht",9],["/nieuws/open-dag","Bericht",9],["/contact","Formulier",5],["/vacatures","Pagina",3],["/werken-bij","Pagina",0],["/privacy","Tekst",0]];
+$("pages").innerHTML=PAGES.map(function(p){
+  var c="";for(var i=0;i<9;i++)c+='<i class="cell '+(i<p[2]?"d":(i===p[2]&&p[2]>0?"b":""))+'"></i>';
+  return '<tr><td class="pg-url">'+p[0]+'</td><td>'+p[1]+'</td><td><span class="cells" role="img" aria-label="'+p[2]+' van 9 thema\'s gemeten">'+c+'</span></td><td>'+(p[2]===9?"Klaar":p[2]>0?"Bezig":"Wacht")+'</td></tr>';}).join("");
+$("runPct").innerHTML=dots(58,{px:9});
+
+/* techniek */
+var METERS=[["Ontwerp","Computed styles per rol op 3 breedtes, kleurverschil in ΔE","Eigen, skill van Fred"],["Schermen en browsers","Chromium, Firefox, WebKit, Edge. Overflow, overlap, afgesneden tekst","Eigen controles"],["Werking","Links, echte 404-status, consolefouten, formulieren onderscheppen","Eigen controles"],["Snelheid","Lighthouse performance, mobiel en desktop","Lighthouse 13"],["Toegankelijkheid","axe-core met WCAG 2.2 A en AA, plus toetsenbordtest","axe-core 4.14"],["Veiligheid en privacy","HTTPS, headers, cookies vóór toestemming, geheime bestanden (alleen status)","internet.nl"],["Vindbaar in Google","Titels, canonical, noindex, sitemap, redirects","Lighthouse SEO + eigen"],["Vindbaar in AI","robots.txt per AI-bot, tekst zonder JS, JSON-LD","Geen vaste norm"],["Bruikbaar voor AI-agents","Agentic Browsing-audits, WebMCP telt nog niet mee","Lighthouse, experimenteel"]];
+$("meters").innerHTML=METERS.map(function(m){return '<tr><td><b>'+m[0]+'</b></td><td>'+m[1]+'</td><td>'+m[2]+'</td></tr>'}).join("");
+var BLOCKS=[["Fundament",5,1],["Eerste thema's",8,1],["Browserthema's",6,0],["Rapport, pdf, hertest",5,0],["MCP-koppeling",4,0],["Ontwerp",8,0],["Volledige scan, Voor en na, Inhoud",7,0],["Proefdraaien",5,0]];
+var sum=BLOCKS.reduce(function(a,b){return a+b[1]},0),acc=0;
+$("timeline").innerHTML=BLOCKS.map(function(b){
+  var l=acc/sum*100,w=b[1]/sum*100;acc+=b[1];
+  return '<div class="tl'+(b[2]?" mvp":"")+'"><span>'+b[0]+'</span><span class="track"><i style="left:'+l+'%;width:'+w+'%"></i></span><span class="d">'+b[1]+' d</span></div>';}).join("")+
+  '<div class="tl-scale"><span></span><div><span>dag 0</span><span>'+sum/2+'</span><span>'+sum+'</span></div><span></span></div>';
+
+/* routing */
+var VIEWS=["starten","tests","bezig","rapport","techniek"];
+function show(){
+  var h=location.hash.slice(1);if(VIEWS.indexOf(h)<0)h="rapport";
+  VIEWS.forEach(function(v){$("v-"+v).hidden=v!==h});
+  document.querySelectorAll("nav.tabs a").forEach(function(a){a.getAttribute("href")==="#"+h?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current")});
+  window.scrollTo(0,0);
+}
+window.addEventListener("hashchange",show);show();
+})();
+</script>
