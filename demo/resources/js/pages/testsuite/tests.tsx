@@ -285,7 +285,7 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                             const d = t.prev?.score != null && t.score != null ? t.score - t.prev.score : null;
 
                             return (
-                                <tr key={t.id} onClick={(e) => !(e.target as HTMLElement).closest('a') && router.visit(`/tests/${t.id}`)}>
+                                <tr key={t.id} onClick={(e) => !(e.target as HTMLElement).closest('a, button') && router.visit(`/tests/${t.id}`)}>
                                     <td>
                                         {t.status === 'klaar' ? (
                                             <Counter value={t.score} px={3} />
@@ -300,8 +300,13 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                                                 {queue.findIndex((x) => x.id === t.id) + 1}e in de rij
                                             </span>
                                         ) : (
-                                            <span className="state" style={{ color: 'var(--accent-ink)' }}>
-                                                Mislukt
+                                            <span className="t-fail">
+                                                <span className="state" style={{ color: 'var(--accent-ink)' }}>
+                                                    Mislukt
+                                                </span>
+                                                <button type="button" className="linkbtn" onClick={() => router.post(`/tests/${t.id}/opnieuw`)}>
+                                                    Opnieuw
+                                                </button>
                                             </span>
                                         )}
                                     </td>

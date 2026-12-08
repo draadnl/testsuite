@@ -60,6 +60,11 @@ export default function RunPage(props: Props) {
                         De test is <em className="r">mislukt.</em>
                     </h2>
                     <pre style={{ whiteSpace: 'pre-wrap', fontSize: '.85rem', margin: 0 }}>{run.error}</pre>
+                    <div>
+                        <button type="button" className="btn btn-accent" onClick={() => router.post(`/tests/${run.id}/opnieuw`)}>
+                            Opnieuw uitvoeren <Pijl />
+                        </button>
+                    </div>
                 </div>
             )}
             {run.status === 'klaar' && run.result && <Report {...props} result={run.result} />}

@@ -591,3 +591,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 .spel-wl{margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--line)}
 .spel-wl summary{cursor:pointer;font-size:.85rem;font-weight:700;width:fit-content}
 .spel-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.6rem}
+
+/* Mislukte test: opnieuw */
+.t-fail{display:grid;gap:.15rem;justify-items:start}
+.t-fail .linkbtn{padding:0}

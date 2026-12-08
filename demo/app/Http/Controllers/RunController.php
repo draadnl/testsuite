@@ -62,6 +62,15 @@ class RunController extends Controller
         return to_route('runs.show', $run);
     }
 
+    /** Zelfde test nog een keer, als nieuwe run (de mislukte blijft in de lijst staan). */
+    public function retry(Run $run)
+    {
+        $new = Run::create($run->only(['url', 'type', 'themes', 'noindex', 'extra']));
+        RunTest::dispatch($new);
+
+        return to_route('runs.show', $new);
+    }
+
     public function show(Run $run)
     {
         $site = fn ($u) => parse_url($u, PHP_URL_HOST).rtrim(parse_url($u, PHP_URL_PATH) ?? '', '/');
