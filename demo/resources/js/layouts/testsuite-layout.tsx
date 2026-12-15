@@ -31,7 +31,7 @@ export default function TestsuiteLayout({ children }: { children: ReactNode }) {
                         </Link>
                     </nav>
                     <div className="who">
-                        <span className="avatar" role="img" aria-label="Demo-gebruiker" title="Demo-gebruiker">
+                        <span className="avatar" role="img" aria-label="Gebruiker" title="Gebruiker">
                             FH
                         </span>
                     </div>

@@ -49,7 +49,7 @@ class RunController extends Controller
             'design_url' => ['nullable', 'url:http,https', 'max:500'],
             'url2' => ['exclude_unless:type,voorna', 'required', 'url:http,https', 'max:500', 'different:url'],
             'themes' => ['required', 'array', 'min:1'],
-            'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_IN_DEMO))],
+            'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT))],
             'noindex' => ['boolean'],
             'extra' => ['nullable', 'string', 'max:500'],
         ], [
@@ -200,6 +200,6 @@ class RunController extends Controller
 
     private static function themeList(): array
     {
-        return collect(Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'demo' => ! in_array($key, Score::NOT_IN_DEMO)])->values()->all();
+        return collect(Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'available' => ! in_array($key, Score::NOT_BUILT)])->values()->all();
     }
 }

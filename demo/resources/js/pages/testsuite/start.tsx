@@ -8,22 +8,22 @@ const TYPES = [
     { v: 'pagina', b: 'Eén pagina', dur: '± 2 min', what: 'Alleen het ingevoerde adres.' },
     { v: 'steekproef', b: 'Steekproef', dur: '± 5 min', what: "10 pagina's: home, vaste pagina's, één per sjabloon." },
     { v: 'volledig', b: 'Volledige scan', dur: 'Hangt af van grootte', what: "Alle pagina's, plus een werklijst." },
-    { v: 'voorna', b: 'Voor en na', dur: '± 10 min', what: "Twee adressen, dezelfde 10 pagina's." },
+    { v: 'voorna', b: 'Voor en na', dur: '± 10 min', what: "Vergelijk de oude en nieuwe versie van een site op dezelfde 10 pagina's." },
 ];
 const NAMES: Record<string, string> = { pagina: 'Test één pagina', steekproef: 'Start de steekproef', volledig: 'Start de volledige scan', voorna: 'Start voor en na' };
 const EST: Record<string, string> = {
     pagina: 'Klaar in ongeveer 2 minuten.',
     steekproef: 'Klaar in ongeveer 5 minuten.',
-    volledig: "Pagina's uit de sitemap, in de demo maximaal 50. Reken op een kwartier.",
+    volledig: "Pagina's uit de sitemap, maximaal 50. Reken op een kwartier.",
     voorna: 'Klaar in ongeveer 10 minuten.',
 };
 
 export default function Start({ themes, recent }: { themes: Theme[]; recent: Recent[] }) {
-    const demoKeys = themes.filter((t) => t.demo).map((t) => t.key);
-    const form = useForm({ url: 'https://', url2: 'https://', type: 'steekproef', themes: demoKeys, noindex: false, extra: '', design_url: '' });
+    const openKeys = themes.filter((t) => t.available).map((t) => t.key);
+    const form = useForm({ url: 'https://', url2: 'https://', type: 'steekproef', themes: openKeys, noindex: false, extra: '', design_url: '' });
     const [withDesign, setWithDesign] = useState(false);
     const sel = form.data.themes;
-    const all = sel.length === demoKeys.length;
+    const all = sel.length === openKeys.length;
     const toggle = (k: string) => form.setData('themes', sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
     const name = (k: string) => themes.find((t) => t.key === k)!.name;
     const summary = all ? "Alle zeven thema's" : !sel.length ? 'Kies minstens één thema' : sel.length === 1 ? 'Alleen ' + name(sel[0]) : sel.length < 4 ? sel.map(name).join(', ') : sel.length + " thema's";
@@ -32,7 +32,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
         <section className="view">
             <Head title="Test starten" />
             <div className="head">
-                <span className="kicker">testsuite.test · demo</span>
+                <span className="kicker">Draad Testsuite · versie 1</span>
                 <h1>
                     Is het een <em className="r">topsite?</em>
                 </h1>
@@ -90,14 +90,14 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                 <summary aria-labelledby="themeLbl">{summary}</summary>
                                 <div className="msel-pop" role="group" aria-labelledby="themeLbl">
                                     {themes.map((t) => (
-                                        <label key={t.key} className={t.demo ? '' : 'off'}>
-                                            <input type="checkbox" disabled={!t.demo} checked={sel.includes(t.key)} onChange={() => toggle(t.key)} />
+                                        <label key={t.key} className={t.available ? '' : 'off'}>
+                                            <input type="checkbox" disabled={!t.available} checked={sel.includes(t.key)} onChange={() => toggle(t.key)} />
                                             <b className="nm">{t.name}</b>
-                                            {!t.demo && <span>{t.key === 'ontwerp' ? 'via het ontwerp hieronder' : 'nog niet in demo'}</span>}
+                                            {!t.available && <span>komt later</span>}
                                         </label>
                                     ))}
                                     <label className="msel-all">
-                                        <button type="button" className="linkbtn" onClick={() => form.setData('themes', all ? [] : demoKeys)}>
+                                        <button type="button" className="linkbtn" onClick={() => form.setData('themes', all ? [] : openKeys)}>
                                             {all ? 'Alles uit' : 'Alles aan'}
                                         </button>
                                     </label>
@@ -118,6 +118,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                             <input
                                 type="checkbox"
                                 id="withDesign"
+                                disabled // ponytail: uit tot de Studio-koppeling werkt; de vergelijking zelf staat klaar.
                                 checked={withDesign}
                                 onChange={(e) => {
                                     setWithDesign(e.target.checked);
@@ -125,7 +126,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                 }}
                             />{' '}
                             <span>
-                                <b>Vergelijk met het ontwerp</b>
+                                <b>Vergelijk met het ontwerp</b> <span className="small">· komt later</span>
                                 <br />
                                 <span className="small">Alleen de stijl: lettertype, kleuren, knoppen en afstanden, op 375, 768 en 1440 pixels. Zonder ontwerp vervalt het thema Ontwerp.</span>
                             </span>
@@ -135,7 +136,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                 <label htmlFor="design_url">Adres van het ontwerp</label>
                                 <input type="url" id="design_url" placeholder="https://" value={form.data.design_url} onChange={(e) => form.setData('design_url', e.target.value)} autoComplete="off" />
                                 <span className="hint">
-                                    Een HTML-pagina van het ontwerp, vergeleken met de eerste pagina van de test. Later haalt de suite dit zelf op uit Studio via het domein; previews achter het Studio-wachtwoord kan de demo nog niet openen.
+                                    Een HTML-pagina van het ontwerp, vergeleken met de eerste pagina van de test. Later haalt de suite dit zelf op uit Studio via het domein; previews achter het Studio-wachtwoord kan de suite nog niet openen.
                                 </span>
                                 {form.errors.design_url && <span className="err">{form.errors.design_url}</span>}
                             </div>
@@ -161,7 +162,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                         <span className="r-meta">
                                             <b>{host(r.url)}</b>
                                             <span>
-                                                {r.themes.length < demoKeys.length ? themesLabel(r.themes, themes) : TYPE[r.type]} · {day(r.created_at)} · {r.status === 'klaar' ? label(r.score) : r.status}
+                                                {r.themes.length < openKeys.length ? themesLabel(r.themes, themes) : TYPE[r.type]} · {day(r.created_at)} · {r.status === 'klaar' ? label(r.score) : r.status}
                                             </span>
                                         </span>
                                     </Link>
@@ -180,7 +181,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                         <p>De suite zit via een MCP-koppeling in Claude, achter dezelfde Google-login.</p>
                         <code>"Pak de testsuite en doe een steekproef op www.test.nl"</code>
                         <p className="small" style={{ color: 'var(--on-dark-muted)' }}>
-                            Nog niet in de demo.
+                            Komt later.
                         </p>
                     </div>
                 </aside>

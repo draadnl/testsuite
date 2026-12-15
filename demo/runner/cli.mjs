@@ -1,4 +1,4 @@
-// Draad Testsuite runner (demo).
+// Draad Testsuite runner.
 // In:  JSON op stdin {url, type: "pagina"|"steekproef"|"volledig", themes: [...], maxPages, outDir}
 // Uit: één JSON-regel per gebeurtenis op stdout: {ev:"phase"|"page"|"done"|"error", ...}
 import { chromium } from 'playwright';
@@ -222,7 +222,7 @@ try {
   }
   if (input.type === 'volledig') {
     // Alle pagina's uit de sitemap (ook sitemap-index); zonder sitemap: links volgen vanaf de home.
-    // ponytail: max maxPages pagina's (demo 50, ±15 s per pagina); de echte versie verdeelt over meerdere workers.
+    // ponytail: max maxPages pagina's (50, ±15 s per pagina); later verdelen we over meerdere workers.
     const max = input.maxPages || 50;
     const seen = new Set(pages.map((u) => { const x = new URL(u); return x.origin + x.pathname; }));
     const push = (l) => {
@@ -405,7 +405,7 @@ try {
       }
       if (!Object.keys(diff).length) add('ontwerp', 'rollen', 'Ontwerp en site hebben vergelijkbare onderdelen', 'hoog', false, input.design, 'Geen koppen, tekst of knoppen gevonden aan beide kanten.', 'Controleer of het ontwerp-adres een gewone HTML-pagina is.');
     } catch (e) {
-      add('ontwerp', 'laden', 'Ontwerp is te openen', 'kritiek', false, input.design, String(e.message).slice(0, 200), 'Controleer het ontwerp-adres. Previews achter het Studio-wachtwoord kan de demo nog niet openen.');
+      add('ontwerp', 'laden', 'Ontwerp is te openen', 'kritiek', false, input.design, String(e.message).slice(0, 200), 'Controleer het ontwerp-adres. Previews achter het Studio-wachtwoord kan de suite nog niet openen.');
     }
     await dp.close(); await sp.close();
   }

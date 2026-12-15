@@ -70,7 +70,7 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor 
                         {pages.length} pagina{pages.length === 1 ? '' : "'s"} <em className="r">in beeld</em>
                     </h2>
                 </div>
-                {withShots && <p className="small">Kies een pagina. Klik op het scherm om hem over de volle hoogte te bekijken. Pijltjestoetsen bladeren.</p>}
+                {withShots && <p className="small">Kies een pagina. {voor && <>Met Voor en Na rechtsboven wissel je tussen {voor.host} en de nieuwe versie. </>}Klik op het scherm om hem over de volle hoogte te bekijken. Pijltjestoetsen bladeren.</p>}
             </div>
 
             <div className={'pg-split' + (withShots ? '' : ' no-shots')}>

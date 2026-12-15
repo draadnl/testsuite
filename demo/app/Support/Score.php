@@ -16,8 +16,8 @@ class Score
         'agents' => 'Bruikbaar voor AI-agents',
     ];
 
-    // ponytail: in de demo nog niet gebouwd.
-    public const NOT_IN_DEMO = ['ontwerp', 'agents'];
+    // ponytail: nog niet gebouwd.
+    public const NOT_BUILT = ['ontwerp', 'agents'];
 
     public const WEIGHT = ['kritiek' => 10, 'hoog' => 5, 'middel' => 2, 'laag' => 1];
 
@@ -25,7 +25,7 @@ class Score
 
     /**
      * Themascore = 100 × gewogen deel geslaagde checks.
-     * Totaal = gemiddelde van de thema's, alleen als alle (demo)thema's meedoen.
+     * Totaal = gemiddelde van de thema's, alleen als alle beschikbare thema's meedoen.
      * Drie of meer kritieke fouten: totaal maximaal 69.
      */
     public static function calculate(array $checks, array $themes): array
@@ -52,7 +52,7 @@ class Score
 
         $blocking = count(array_filter($findings, fn ($f) => $f['sev'] === 'kritiek'));
         $measured = array_filter($scores, fn ($s) => $s !== null);
-        $complete = ! array_diff(array_diff(array_keys(self::THEMES), self::NOT_IN_DEMO), $themes);
+        $complete = ! array_diff(array_diff(array_keys(self::THEMES), self::NOT_BUILT), $themes);
         $totalScore = $complete && $measured ? (int) round(array_sum($measured) / count($measured)) : null;
         // Eén thema gekozen: die themascore is de score.
         if (count($themes) === 1) {

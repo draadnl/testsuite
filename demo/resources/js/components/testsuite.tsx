@@ -94,11 +94,11 @@ export const path = (u: string | null) => {
     }
 };
 
-export type Theme = { key: string; name: string; demo: boolean };
+export type Theme = { key: string; name: string; available: boolean };
 
 export const themesLabel = (keys: string[], themes: Theme[]) => {
-    const demo = themes.filter((t) => t.demo);
-    if (demo.every((t) => keys.includes(t.key))) return "Alle thema's" + (keys.includes('ontwerp') ? ', met ontwerp' : '');
+    const open = themes.filter((t) => t.available);
+    if (open.every((t) => keys.includes(t.key))) return "Alle thema's" + (keys.includes('ontwerp') ? ', met ontwerp' : '');
     if (keys.length === 1) return 'Alleen ' + themes.find((t) => t.key === keys[0])?.name;
     return keys.length + " thema's";
 };

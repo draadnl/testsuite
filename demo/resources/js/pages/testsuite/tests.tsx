@@ -93,7 +93,7 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
     useEffect(() => writeUrl(f), [f]);
 
     const queue = runs.filter((r) => r.status === 'wachtrij').reverse();
-    const demoThemes = themes.filter((t) => t.demo);
+    const openThemes = themes.filter((t) => t.available);
     const tname = (k: string) => themes.find((t) => t.key === k)?.name ?? k;
 
     // Alle filters behalve de scoreband; de band toont zo de verdeling binnen de rest van je selectie.
@@ -192,7 +192,7 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                     <details className="msel">
                         <summary>{!f.themes.length ? "Alle thema's" : f.themes.length === 1 ? tname(f.themes[0]) : f.themes.length + " thema's"}</summary>
                         <div className="msel-pop" role="group" aria-label="Getest op thema">
-                            {demoThemes.map((t) => (
+                            {openThemes.map((t) => (
                                 <label key={t.key}>
                                     <input type="checkbox" checked={f.themes.includes(t.key)} onChange={() => up({ themes: toggle(f.themes, t.key) })} />
                                     <b className="nm">{t.name}</b>
@@ -214,7 +214,7 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                                 <b className="nm">Freek van der Horst</b>
                                 <span>{runs.length}</span>
                             </label>
-                            <p className="msel-note small">Filteren op persoon komt met de Google-login. De demo kent nog geen gebruikers.</p>
+                            <p className="msel-note small">Filteren op persoon komt met de Google-login. Er zijn nog geen gebruikers.</p>
                         </div>
                     </details>
                 </div>
@@ -281,7 +281,7 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                     </thead>
                     <tbody>
                         {rows.map((t) => {
-                            const all = t.themes.length >= demoThemes.length;
+                            const all = t.themes.length >= openThemes.length;
                             const d = t.prev?.score != null && t.score != null ? t.score - t.prev.score : null;
 
                             return (

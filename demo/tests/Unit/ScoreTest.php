@@ -2,7 +2,7 @@
 
 use App\Support\Score;
 
-$all = array_values(array_diff(array_keys(Score::THEMES), Score::NOT_IN_DEMO));
+$all = array_values(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT));
 $c = fn ($theme, $sev, $pass, $id = 'x') => ['theme' => $theme, 'id' => $id, 'title' => $id, 'sev' => $sev, 'pass' => $pass, 'where' => '/', 'detail' => null, 'fix' => null];
 
 it('weegt checks op ernst', function () use ($c) {

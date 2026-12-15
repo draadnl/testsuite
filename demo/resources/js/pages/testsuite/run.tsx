@@ -308,19 +308,36 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                                 Ontwerp: {host(run.design_url) + path(run.design_url).replace(/\/$/, '')}
                             </a>
                         )}
-                        <span>suite demo</span>
                     </div>
-                    <h1>{host(run.url)}</h1>
-                    {voor && <p className="small">Vergeleken met {host(voor.url)}: dezelfde {voor.pages} pagina's.</p>}
+                    {voor ? (
+                        <>
+                            <h1 className="vn-h1">
+                                <span className="vn-side">
+                                    <small>Voor</small>
+                                    {host(voor.url)}
+                                </span>
+                                <span className="vn-arrow" aria-label="naar">
+                                    →
+                                </span>
+                                <span className="vn-side">
+                                    <small>Na</small>
+                                    {host(run.url)}
+                                </span>
+                            </h1>
+                            <p className="small">Twee versies van dezelfde site, getest op dezelfde {voor.pages} pagina's. Alles hieronder gaat over de na-versie, met het verschil met voor erbij.</p>
+                        </>
+                    ) : (
+                        <h1>{host(run.url)}</h1>
+                    )}
                 </div>
                 <div className="actions">
                     <button className="btn btn-accent btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
                         Loop dit rapport door met Claude <Pijl />
                     </button>
-                    <button className="btn btn-line btn-sm" type="button" disabled title="Nog niet in de demo">
+                    <button className="btn btn-line btn-sm" type="button" disabled title="Komt later">
                         Pdf
                     </button>
-                    <button className="btn btn-line btn-sm" type="button" disabled title="Nog niet in de demo">
+                    <button className="btn btn-line btn-sm" type="button" disabled title="Komt later">
                         Klant-pdf
                     </button>
                 </div>
@@ -329,7 +346,7 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
             {claude && (
                 <div className="claude-panel">
                     <b>Claude opent met dit rapport</b>
-                    <p className="small">Via de MCP-koppeling leest je eigen Claude het rapport. Claude verandert het cijfer en de bevindingen nooit. Deze koppeling zit nog niet in de demo.</p>
+                    <p className="small">Via de MCP-koppeling leest je eigen Claude het rapport. Claude verandert het cijfer en de bevindingen nooit. Deze koppeling komt later.</p>
                 </div>
             )}
 
@@ -348,21 +365,23 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                         </div>
                     </div>
                     {voor ? (
-                        <div className="a-trend">
-                            <div className="a-trend-h">
-                                <span>
-                                    Voor {voor.score ?? '–'} · na {total ?? '–'}
-                                </span>
-                                {complete && voor.score != null && (
-                                    <span>
-                                        <b>
-                                            {total! - voor.score >= 0 ? '+' : ''}
-                                            {total! - voor.score}
-                                        </b>{' '}
-                                        t.o.v. {host(voor.url)}
-                                    </span>
-                                )}
+                        <div className="vn-scores">
+                            <div>
+                                <span>Voor · {host(voor.url)}</span>
+                                <Counter value={voor.score} px={4} tone="glass" />
                             </div>
+                            <span className="vn-arrow" aria-hidden>
+                                →
+                            </span>
+                            <div>
+                                <span>Na · {host(run.url)}</span>
+                                <Counter value={complete ? total : null} px={4} tone="glass" />
+                            </div>
+                            {complete && voor.score != null && (
+                                <b className={total! > voor.score ? 'up' : total! < voor.score ? 'down' : ''}>
+                                    {total! > voor.score ? `+${total! - voor.score}` : total! < voor.score ? `−${voor.score - total!}` : 'gelijk'}
+                                </b>
+                            )}
                         </div>
                     ) : complete && history.length > 1 ? (
                         <div className="a-trend">
@@ -400,7 +419,7 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                                     <span className="nm">{t.name}</span>
                                     <span className="row">
                                         <Counter value={null} px={3} tone="light" on={LIGHT.off} />
-                                        <span className="pips">{t.key === 'ontwerp' ? 'Zonder ontwerp' : t.demo ? 'Niet gekozen' : 'Nog niet in demo'}</span>
+                                        <span className="pips">{t.key === 'ontwerp' ? 'Zonder ontwerp' : t.available ? 'Niet gekozen' : 'Komt later'}</span>
                                     </span>
                                     <span className="meter">
                                         <i style={{ width: 0 }} />
@@ -595,7 +614,7 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                         </div>
                         <ul className="note-list">
                             <li>
-                                <b>Nog niet in de demo:</b> Ontwerp (Studio), Bruikbaar voor AI-agents, Firefox en WebKit.
+                                <b>Komt later:</b> Bruikbaar voor AI-agents, Firefox en WebKit.
                             </li>
                             {run.noindex && (
                                 <li>

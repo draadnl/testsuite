@@ -3,7 +3,7 @@
 use App\Http\Controllers\RunController;
 use Illuminate\Support\Facades\Route;
 
-// ponytail: demo zonder login; de echte versie zet hier Google-login (Socialite) voor.
+// ponytail: nog zonder login; later komt hier Google-login (Socialite).
 Route::get('/', [RunController::class, 'create'])->name('home');
 Route::get('/tests', [RunController::class, 'index'])->name('runs.index');
 Route::post('/tests', [RunController::class, 'store'])->name('runs.store');
