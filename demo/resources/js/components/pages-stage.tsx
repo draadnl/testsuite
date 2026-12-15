@@ -4,7 +4,8 @@ import { path } from '@/components/testsuite';
 const pad = (u: string) => path(u).replace(/(.)\/$/, '$1');
 
 type Sev = 'kritiek' | 'hoog' | 'middel' | 'laag';
-type Page = { url: string; title?: string; status?: number; shot?: string };
+type Page = { url: string; title?: string; status?: number; shot?: string; browsers?: string[] };
+const BROWSERS = [['chrome', 'Chrome'], ['ff', 'Firefox'], ['wk', 'Safari']] as const;
 type F = { sev: Sev; st: string; title?: string; theme?: string; fix?: string | null; pages: { url: string | null; detail?: string | null }[] };
 
 const ORDER: Sev[] = ['kritiek', 'hoog', 'middel', 'laag'];
@@ -15,6 +16,7 @@ type Voor = { host: string; base: string; shots: Record<string, string> };
 
 export default function PagesStage({ pages, findings, shotBase, withShots, voor, names = {} }: { pages: Page[]; findings: F[]; shotBase: string; withShots: boolean; voor?: Voor; names?: Record<string, string> }) {
     const [side, setSide] = useState<'na' | 'voor'>('na');
+    const [br, setBr] = useState<string>('chrome');
     const [cur, setCur] = useState(0);
     const [w, setW] = useState<375 | 1440>(1440);
     const dlg = useRef<HTMLDialogElement>(null);
@@ -22,7 +24,20 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
     const page = pages[cur];
     const voorShot = (p: Page) => voor?.shots[pad(p.url)];
     const isVoor = side === 'voor' && !!page && !!voorShot(page);
-    const src = (p: Page, width: number) => (side === 'voor' && voorShot(p) ? `${voor!.base}/${voorShot(p)}-${width}.jpg` : `${shotBase}/${p.shot}-${width}.jpg`);
+    const src = (p: Page, width: number) =>
+        side === 'voor' && voorShot(p)
+            ? `${voor!.base}/${voorShot(p)}-${width}.jpg`
+            : `${shotBase}/${p.shot}${br !== 'chrome' && p.browsers?.includes(br) ? '-' + br : ''}-${width}.jpg`;
+    // Chrome, Firefox of Safari (WebKit): alleen als de runner die screenshots heeft gemaakt.
+    const brToggle = !!page?.browsers?.length && !isVoor && (
+        <div className="seg" role="group" aria-label="Browser">
+            {BROWSERS.map(([k, n]) => (
+                <button key={k} type="button" aria-pressed={br === k} onClick={() => setBr(k)} disabled={k !== 'chrome' && !page.browsers!.includes(k)}>
+                    {n}
+                </button>
+            ))}
+        </div>
+    );
     // Wisselen tussen voor en na; zelfde pagina, zelfde scrollpositie, dus verschillen springen eruit.
     const toggle = voor && (
         <div className="seg" role="group" aria-label="Voor of na">
@@ -103,9 +118,10 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
                             <a href={isVoor ? `https://${voor!.host}${pad(page.url)}` : page.url} target="_blank" rel="noreferrer" className="stage-url">
                                 {isVoor ? `${voor!.host}${pad(page.url)}` : page.url} <span aria-hidden="true">↗</span>
                             </a>
+                            {brToggle}
                             {toggle}
                         </div>
-                        <div className={'stage-devices' + (isVoor ? ' is-voor' : '')} key={page.url + side}>
+                        <div className={'stage-devices' + (isVoor ? ' is-voor' : '')} key={page.url + side + br}>
                             <button type="button" className="dev desk" onClick={() => open(cur, 1440)} aria-label={`${path(page.url)} op 1440 pixels groot bekijken`}>
                                 <span className="chrome" aria-hidden="true">
                                     <i />
@@ -181,6 +197,7 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
                         <b>{path(page.url)}</b>
                         <span>{page.title}</span>
                     </span>
+                    {brToggle}
                     {toggle}
                     <div className="seg" role="group" aria-label="Breedte">
                         {([375, 1440] as const).map((x) => (
@@ -202,7 +219,7 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
                     </button>
                 </div>
                 <div className="lb-body" ref={body}>
-                    <img key={page.url + w + side} className={'lb-img w' + w} src={src(page, w)} alt={`${path(page.url)} op ${w} pixels, volledige pagina`} />
+                    <img key={page.url + w + side + br} className={'lb-img w' + w} src={src(page, w)} alt={`${path(page.url)} op ${w} pixels, volledige pagina`} />
                 </div>
             </dialog>
         </section>

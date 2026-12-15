@@ -35,6 +35,7 @@ class Checks
         'schermen' => [
             [['viewport'], 'Viewport-instelling voor mobiel', 'hoog', 'pagina', 'Een meta viewport met width=device-width.', 'google'],
             [['overflow-375', 'overflow-768'], 'Geen horizontaal scrollen', 'hoog', 'pagina', 'Op 375 en 768 pixels breed past alles in het scherm.', 'draad'],
+            [['ff', 'wk'], 'Werkt in Firefox en Safari (WebKit)', 'hoog', 'pagina', 'De pagina laadt, zonder JavaScript-fouten of horizontaal scrollen die Chrome niet heeft.', 'draad'],
         ],
         'snelheid' => [
             [['lcp-mobile', 'lcp-desktop'], 'Grootste element binnen 2,5 s (LCP)', 'hoog', 'eerste', 'Largest Contentful Paint ≤ 2,5 s, mobiel en desktop.', 'cwv'],
@@ -64,7 +65,8 @@ class Checks
         ],
         'google' => [
             [['noindex'], 'Pagina mag in Google', 'kritiek', 'pagina', 'Geen noindex, tenzij bij de test "hoort niet vindbaar te zijn" aanstaat.', 'google'],
-            [['title'], 'Paginatitel tussen 10 en 65 tekens', 'hoog', 'pagina', 'Langere titels kapt Google af.', 'draad'],
+            [['title'], 'Paginatitel tussen 10 en 70 tekens', 'hoog', 'pagina', 'Richtlijn van Draad: maximaal 70 tekens.', 'draad'],
+            [['title-65'], 'Paginatitel liefst niet langer dan 65 tekens', 'laag', 'pagina', 'Tussen 66 en 70 tekens kapt Google soms al af.', 'google'],
             [['desc'], 'Meta-omschrijving aanwezig', 'middel', 'pagina', 'Minstens 50 tekens.', 'google'],
             [['h1'], 'Precies één h1', 'middel', 'pagina', 'Eén hoofdtitel per pagina.', 'draad'],
             [['robots'], 'robots.txt bestaat', 'middel', 'site', '/robots.txt is bereikbaar.', 'google'],

@@ -1,7 +1,7 @@
 // Draad Testsuite runner.
 // In:  JSON op stdin {url, type: "pagina"|"steekproef"|"volledig", themes: [...], maxPages, outDir}
 // Uit: één JSON-regel per gebeurtenis op stdout: {ev:"phase"|"page"|"done"|"error", ...}
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { connect } from 'node:tls';
@@ -317,6 +317,7 @@ try {
 
   // 3. Per pagina
   const trackersSeen = new Set();
+  const chromeErr = new Set(), chromeOver = new Set(); // om Firefox en WebKit tegen Chrome af te zetten
   const pageOut = [], spell = [], headCache = new Map(); // menu-links staan op elke pagina: één keer checken
   for (const [i, url] of pages.entries()) {
     if (i === 0) emit({ ev: 'phase', key: 'meten' });
@@ -326,6 +327,7 @@ try {
     p.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text().slice(0, 200)));
     p.on('response', (r) => r.status() >= 400 && failed.push(`${r.status()} ${r.url()}`.slice(0, 200)));
     p.on('request', (r) => { const t = TRACKERS.find((t) => r.url().includes(t)); if (t) trackersSeen.add(t); });
+    p.on('pageerror', () => chromeErr.add(url));
     await p.setViewportSize({ width: 1440, height: 900 });
     let resp;
     try { resp = await p.goto(url, { waitUntil: 'load', timeout: 45000 }); await p.waitForTimeout(2500); } // ponytail: vaste wachttijd voor intro-animaties; later per site instelbaar
@@ -357,7 +359,10 @@ try {
     }));
 
     if (want('google')) {
-      add('google', 'title', 'Paginatitel tussen 10 en 65 tekens', 'hoog', meta.title.length >= 10 && meta.title.length <= 65, url, `"${meta.title}" (${meta.title.length})`, 'Schrijf per pagina een eigen titel van 10 tot 65 tekens.');
+      // Draad-richtlijn: max 70 tekens. 66 tot 70 kan, maar Google kapt soms al eerder af: dan alleen laag.
+      const tl = meta.title.length, tlTxt = `"${meta.title}" (${tl})`;
+      add('google', 'title', 'Paginatitel tussen 10 en 70 tekens', 'hoog', tl >= 10 && tl <= 70, url, tlTxt, 'Schrijf per pagina een eigen titel van 10 tot 70 tekens.');
+      if (tl >= 10 && tl <= 70) add('google', 'title-65', 'Paginatitel liefst niet langer dan 65 tekens', 'laag', tl <= 65, url, tlTxt, 'Google kapt titels boven ±65 tekens soms af. Kort in als het kan.');
       add('google', 'desc', 'Meta-omschrijving aanwezig', 'middel', meta.desc.length >= 50, url, meta.desc ? `${meta.desc.length} tekens` : 'Ontbreekt', 'Schrijf een omschrijving van 50 tot 160 tekens.');
       add('google', 'h1', 'Precies één h1', 'middel', meta.h1 === 1, url, `${meta.h1} gevonden`, 'Gebruik één h1 per pagina voor de hoofdtitel.');
       add('google', 'canonical', 'Canonical-link aanwezig', 'laag', !!meta.canonical, url, null, 'Voeg een link rel=canonical toe.');
@@ -375,6 +380,7 @@ try {
         await p.setViewportSize({ width: w, height: 800 });
         await p.waitForTimeout(400);
         const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (w === 375 && over > 1) chromeOver.add(url);
         add('schermen', `overflow-${w}`, `Geen horizontaal scrollen op ${w}px`, 'hoog', over <= 1, url, over > 1 ? `${over}px te breed` : null, 'Zoek het element dat te breed is en maak het flexibel.');
       }
     }
@@ -399,6 +405,40 @@ try {
     }
     pageOut.push({ url, status, title: meta.title, shot });
     await p.close();
+  }
+
+  // Firefox en WebKit (de motor van Safari): dezelfde pagina's, alleen wat daar anders gaat dan in Chrome telt.
+  // ponytail: laden, JS-fouten en horizontaal scrollen; geen volledige test per browser (3× zo lang, meestal gelijk).
+  if (want('schermen') && pageOut.length) {
+    emit({ ev: 'phase', key: 'browsers' });
+    for (const [engine, key, label] of [[firefox, 'ff', 'Firefox'], [webkit, 'wk', 'Safari (WebKit)']]) {
+      let b;
+      try { b = await engine.launch(); } catch (e) { process.stderr.write(`${label} start niet: ${e.message}\n`); continue; }
+      const bctx = await b.newContext({ reducedMotion: 'reduce' });
+      for (const out of pageOut) {
+        const p = await bctx.newPage();
+        const errs = [], prob = [];
+        p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160)));
+        try {
+          await p.setViewportSize({ width: 1440, height: 900 });
+          const r = await p.goto(out.url, { waitUntil: 'load', timeout: 45000 });
+          await p.waitForTimeout(2500);
+          const st = r?.status() ?? 0;
+          if (st >= 400 && out.status < 400) prob.push(`Status ${st}, in Chrome ${out.status}`);
+          await capture(p, `${input.outDir}/${out.shot}-${key}-1440.jpg`);
+          await p.setViewportSize({ width: 375, height: 800 });
+          await p.waitForTimeout(400);
+          const over = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          if (over > 1 && !chromeOver.has(out.url)) prob.push(`${over}px te breed op 375px (in Chrome niet)`);
+          await capture(p, `${input.outDir}/${out.shot}-${key}-375.jpg`, 78);
+          (out.browsers ??= []).push(key);
+        } catch (e) { prob.push('Laadt niet: ' + String(e.message).split('\n')[0].slice(0, 160)); }
+        if (errs.length && !chromeErr.has(out.url)) prob.push(`JavaScript-fout (in Chrome niet): ${errs.slice(0, 2).join(' | ')}`);
+        add('schermen', key, `Werkt in ${label}`, 'hoog', !prob.length, out.url, prob.join('\n') || null, `Open de pagina in ${label} en los op wat daar anders gaat dan in Chrome.`);
+        await p.close();
+      }
+      await b.close();
+    }
   }
 
   if (input.design && want('ontwerp')) {

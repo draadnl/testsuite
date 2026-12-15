@@ -58,7 +58,7 @@ type Run = {
     status: "wachtrij" | "bezig" | "klaar" | "mislukt";
     phase: string | null;
     pages:
-        { url: string; state?: string; title?: string; shot?: string }[] | null;
+        { url: string; state?: string; title?: string; shot?: string; browsers?: string[] }[] | null;
     score: number | null;
     result: Result | null;
     error: string | null;
@@ -234,7 +234,7 @@ function Verwijder({ id }: { id: number }) {
 function Busy({ run, themes }: Props) {
     const pages = run.pages ?? [];
     const done = pages.filter((p) => p.state === "klaar").length;
-    const order = ["kiezen", "site", "meten", "lighthouse", "score"];
+    const order = ["kiezen", "site", "meten", "browsers", "lighthouse", "score"];
     const at =
         run.status === "wachtrij" ? -1 : order.indexOf(run.phase ?? "kiezen");
     const pct = Math.round(
@@ -247,8 +247,10 @@ function Busy({ run, themes }: Props) {
                 : at === 2
                   ? 15 + (65 * done) / Math.max(pages.length, 1)
                   : at === 3
-                    ? 85
-                    : 95,
+                    ? 82
+                    : at === 4
+                      ? 88
+                      : 95,
     );
     const withLh = run.themes.includes("snelheid");
     const phases: [string, string, string][] = [
@@ -266,6 +268,11 @@ function Busy({ run, themes }: Props) {
             "meten",
             "Pagina's meten",
             `${done} van ${pages.length || "…"} pagina's`,
+        ],
+        [
+            "browsers",
+            "Firefox en Safari",
+            run.themes.includes("schermen") ? "Dezelfde pagina's in Firefox en WebKit" : "Niet gekozen",
         ],
         [
             "lighthouse",
@@ -1271,8 +1278,7 @@ function Report({
                         </div>
                         <ul className="note-list">
                             <li>
-                                <b>Komt later:</b> Bruikbaar voor AI-agents,
-                                Firefox en WebKit.
+                                <b>Komt later:</b> Bruikbaar voor AI-agents.
                             </li>
                             {run.noindex && (
                                 <li>
@@ -1907,9 +1913,15 @@ function Spelling({
                                 "{mark(s.pages[0].zin, s.word)}"
                             </p>
                             <span className="fwhere">
-                                {[
-                                    ...new Set(s.pages.map((p) => path(p.url))),
-                                ].join(", ")}
+                                {/* #:~:text= laat de browser naar het woord scrollen en het markeren. */}
+                                {[...new Set(s.pages.map((p) => p.url))].map((u, i) => (
+                                    <span key={u}>
+                                        {i > 0 && ", "}
+                                        <a href={`${u}#:~:text=${encodeURIComponent(s.word)}`} target="_blank" rel="noreferrer">
+                                            {path(u)}
+                                        </a>
+                                    </span>
+                                ))}
                             </span>
                         </li>
                     ))}

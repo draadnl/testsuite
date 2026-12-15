@@ -312,6 +312,8 @@ details[open] .chev{transform:rotate(-135deg)}
 .fbody{display:grid;gap:.4rem;min-width:0}
 .fbody>b{font-size:.98rem}
 .fwhere{font-size:.82rem;color:var(--muted)}
+.fwhere a{color:inherit;text-underline-offset:2px}
+.fwhere a:hover{color:var(--accent-ink)}
 .fside{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:flex-end}
 .frow.opgelost{opacity:.7}
 .frow.opgelost .fbody>b{text-decoration:line-through;text-decoration-color:var(--ok);text-decoration-thickness:2px}
