@@ -8,7 +8,8 @@ const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
-    layout: () => TestsuiteLayout,
+    // De inlogpagina heeft een eigen scherm, zonder kopbalk (zoals Studio).
+    layout: (name) => (name === 'testsuite/login' ? null : TestsuiteLayout),
     strictMode: true,
     withApp(app) {
         return (

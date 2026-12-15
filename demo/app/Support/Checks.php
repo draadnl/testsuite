@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Support;
+
+/**
+ * Overzicht van alle checks voor de pagina "Checks". De runner (runner/cli.mjs) is de bron;
+ * tests/Unit/ChecksTest.php faalt als daar een check bijkomt die hier niet staat.
+ * waar: site = één keer per site, pagina = op elke geteste pagina, eerste = alleen de eerste pagina.
+ */
+class Checks
+{
+    public const SOURCES = [
+        'wcag' => ['WCAG 2.2 (W3C)', 'https://www.w3.org/TR/WCAG22/'],
+        'axe' => ['axe-core (Deque)', 'https://github.com/dequelabs/axe-core'],
+        'cwv' => ['Core Web Vitals (Google)', 'https://web.dev/articles/vitals'],
+        'lighthouse' => ['Lighthouse (Google)', 'https://developer.chrome.com/docs/lighthouse'],
+        'google' => ['Google Search Central', 'https://developers.google.com/search/docs'],
+        'internetnl' => ['Internet.nl / NCSC-richtlijnen', 'https://internet.nl'],
+        'owasp' => ['OWASP Secure Headers', 'https://owasp.org/www-project-secure-headers/'],
+        'avg' => ['AVG en Telecommunicatiewet (cookieregels)', 'https://www.autoriteitpersoonsgegevens.nl'],
+        'schema' => ['schema.org', 'https://schema.org'],
+        'llms' => ['llms.txt-voorstel', 'https://llmstxt.org'],
+        'draad' => ['Eigen richtlijn Draad', null],
+    ];
+
+    /** Per thema: [id(s), titel, ernst, waar, norm, bron]. */
+    public const LIST = [
+        'werking' => [
+            [['load'], 'Pagina laadt', 'kritiek', 'pagina', 'De pagina opent binnen de time-out.', 'draad'],
+            [['status'], 'Pagina geeft status 200', 'kritiek', 'pagina', 'Geen 404, 500 of andere foutcode.', 'draad'],
+            [['requests'], 'Alle bestanden laden', 'hoog', 'pagina', 'Afbeeldingen, scripts en stylesheets geven geen fout.', 'draad'],
+            [['links'], 'Interne links werken', 'hoog', 'pagina', 'Links naar de eigen site geven geen 404.', 'draad'],
+            [['console'], 'Geen JavaScript-fouten', 'middel', 'pagina', 'Geen fouten in de browserconsole.', 'draad'],
+        ],
+        'schermen' => [
+            [['viewport'], 'Viewport-instelling voor mobiel', 'hoog', 'pagina', 'Een meta viewport met width=device-width.', 'google'],
+            [['overflow-375', 'overflow-768'], 'Geen horizontaal scrollen', 'hoog', 'pagina', 'Op 375 en 768 pixels breed past alles in het scherm.', 'draad'],
+        ],
+        'snelheid' => [
+            [['lcp-mobile', 'lcp-desktop'], 'Grootste element binnen 2,5 s (LCP)', 'hoog', 'eerste', 'Largest Contentful Paint ≤ 2,5 s, mobiel en desktop.', 'cwv'],
+            [['cls-mobile', 'cls-desktop'], 'Pagina verspringt niet (CLS)', 'hoog', 'eerste', 'Cumulative Layout Shift ≤ 0,1.', 'cwv'],
+            [['tbt-mobile', 'tbt-desktop'], 'Blokkeertijd (TBT)', 'middel', 'eerste', 'Total Blocking Time ≤ 200 ms.', 'lighthouse'],
+            [['fcp-mobile', 'fcp-desktop'], 'Eerste inhoud (FCP)', 'middel', 'eerste', 'First Contentful Paint ≤ 1,8 s.', 'lighthouse'],
+            [['weight'], 'Pagina kleiner dan 3 MB', 'middel', 'eerste', 'Alles wat de pagina laadt bij elkaar.', 'draad'],
+        ],
+        'toegankelijkheid' => [
+            [['axe-*'], 'Alle automatische WCAG-regels van axe', 'per regel', 'pagina', 'WCAG 2.0, 2.1 en 2.2, niveau A en AA. Ernst volgt axe: critical = kritiek, serious = hoog, moderate = middel, minor = laag.', 'axe'],
+            [['lang'], 'Taal van de pagina is ingesteld', 'hoog', 'pagina', 'html lang is gezet (WCAG 3.1.1).', 'wcag'],
+            [['motion'], 'Beweging stopt bij "verminder beweging"', 'middel', 'pagina', 'Met prefers-reduced-motion staan animaties stil (WCAG 2.3.3).', 'wcag'],
+        ],
+        'veiligheid' => [
+            [['https'], 'Site draait op https', 'kritiek', 'site', 'De site opent via https.', 'internetnl'],
+            [['cert'], 'Certificaat is geldig', 'kritiek', 'site', 'Vertrouwd certificaat, nog minstens 14 dagen geldig.', 'internetnl'],
+            [['https-redirect'], 'http stuurt door naar https', 'hoog', 'site', 'Een http-adres stuurt direct door naar https.', 'internetnl'],
+            [['tls-modern'], 'Alleen TLS 1.2 en 1.3', 'hoog', 'site', 'TLS 1.0 en 1.1 staan uit.', 'internetnl'],
+            [['hsts'], 'Strict-Transport-Security staat aan', 'hoog', 'site', 'De HSTS-header is gezet.', 'internetnl'],
+            [['trackers'], 'Geen trackers vóór toestemming', 'hoog', 'eerste', 'Geen analytics of advertentiescripts voordat de bezoeker toestemming geeft.', 'avg'],
+            [['cookies'], 'Geen cookies van derden vóór toestemming', 'hoog', 'eerste', 'Geen cookies van andere domeinen voordat de bezoeker toestemming geeft.', 'avg'],
+            [['csp'], 'Content-Security-Policy is ingesteld', 'middel', 'site', 'De CSP-header is gezet.', 'owasp'],
+            [['spf'], 'SPF-record voor mail', 'middel', 'site', 'Het domein heeft een SPF-record.', 'internetnl'],
+            [['dmarc'], 'DMARC-beleid voor mail', 'middel', 'site', 'Het domein heeft een DMARC-record.', 'internetnl'],
+            [['nosniff'], 'X-Content-Type-Options: nosniff', 'laag', 'site', 'De header is gezet.', 'owasp'],
+            [['referrer'], 'Referrer-Policy is ingesteld', 'laag', 'site', 'De header is gezet.', 'owasp'],
+        ],
+        'google' => [
+            [['noindex'], 'Pagina mag in Google', 'kritiek', 'pagina', 'Geen noindex, tenzij bij de test "hoort niet vindbaar te zijn" aanstaat.', 'google'],
+            [['title'], 'Paginatitel tussen 10 en 65 tekens', 'hoog', 'pagina', 'Langere titels kapt Google af.', 'draad'],
+            [['desc'], 'Meta-omschrijving aanwezig', 'middel', 'pagina', 'Minstens 50 tekens.', 'google'],
+            [['h1'], 'Precies één h1', 'middel', 'pagina', 'Eén hoofdtitel per pagina.', 'draad'],
+            [['robots'], 'robots.txt bestaat', 'middel', 'site', '/robots.txt is bereikbaar.', 'google'],
+            [['sitemap'], 'Er is een sitemap', 'middel', 'site', 'Een XML-sitemap op /sitemap.xml of genoemd in robots.txt.', 'google'],
+            [['canonical'], 'Canonical-link aanwezig', 'laag', 'pagina', 'Een link rel=canonical.', 'google'],
+        ],
+        'ai' => [
+            [['ssr'], 'Tekst staat in de HTML', 'hoog', 'pagina', 'Minstens de helft van de tekst staat er al zonder JavaScript; AI-crawlers draaien vaak geen JavaScript.', 'draad'],
+            [['ai-bots'], 'AI-zoekmachines mogen de site lezen', 'middel', 'site', 'robots.txt blokkeert GPTBot, ClaudeBot, PerplexityBot, Google-Extended en CCBot niet.', 'draad'],
+            [['jsonld'], 'Gestructureerde gegevens', 'middel', 'pagina', 'JSON-LD volgens schema.org.', 'schema'],
+            [['llms'], 'llms.txt bestaat', 'laag', 'site', '/llms.txt is bereikbaar.', 'llms'],
+        ],
+        'ontwerp' => [
+            [['*-*', 'rollen', 'laden'], 'Stijl gelijk aan het ontwerp', 'per eigenschap', 'eerste', 'Lettertype, grootte, dikte, kleuren, afronding en ruimte van knoppen, koppen en tekst, op 375, 768 en 1440 pixels.', 'draad'],
+        ],
+    ];
+}

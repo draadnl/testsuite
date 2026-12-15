@@ -5,13 +5,20 @@ use App\Http\Controllers\StudioLoginController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    Route::get('/login', [StudioLoginController::class, 'redirect'])->name('login');
+    // Eerst een eigen pagina met een knop; pas na de klik naar Studio.
+    Route::get('/login', fn () => Inertia\Inertia::render('testsuite/login', ['error' => session('error')]))->name('login');
+    Route::get('/login/studio', [StudioLoginController::class, 'redirect'])->name('login.studio');
     Route::get('/auth/studio/callback', [StudioLoginController::class, 'callback'])->name('login.callback');
 });
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [RunController::class, 'create'])->name('home');
     Route::get('/tests', [RunController::class, 'index'])->name('runs.index');
+    Route::get('/checks', fn () => Inertia\Inertia::render('testsuite/checks', [
+        'themes' => collect(App\Support\Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'available' => ! in_array($key, App\Support\Score::NOT_BUILT), 'checks' => App\Support\Checks::LIST[$key] ?? []])->values(),
+        'sources' => App\Support\Checks::SOURCES,
+        'weights' => App\Support\Score::WEIGHT,
+    ]))->name('checks');
     Route::post('/tests', [RunController::class, 'store'])->name('runs.store');
     Route::get('/tests/{run}', [RunController::class, 'show'])->name('runs.show');
     Route::delete('/tests/{run}', [RunController::class, 'destroy'])->name('runs.destroy');

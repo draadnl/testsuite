@@ -35,7 +35,9 @@ class StudioLoginController extends Controller
     public function callback(Request $request)
     {
         $saved = $request->session()->pull('studio_login');
-        abort_unless($saved && $request->filled('code') && hash_equals($saved['state'], (string) $request->query('state')), 403, 'Inloggen mislukt, probeer het opnieuw.');
+        if (! $saved || ! $request->filled('code') || ! hash_equals($saved['state'], (string) $request->query('state'))) {
+            return to_route('login')->with('error', $request->query('error') === 'access_denied' ? 'Je hebt geen toestemming gegeven in Studio.' : 'Inloggen is niet gelukt. Probeer het opnieuw.');
+        }
 
         $studio = config('services.studio.url');
         $token = Http::asForm()->acceptJson()->post($studio.'/oauth/token', [

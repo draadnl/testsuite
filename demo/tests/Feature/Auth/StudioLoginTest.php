@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\Http;
 it('stuurt gasten naar Studio', function () {
     $this->get('/')->assertRedirect('/login');
 
-    $to = $this->get('/login')->assertRedirect()->headers->get('Location');
+    $this->get('/login')->assertOk()->assertInertia(fn ($page) => $page->component('testsuite/login'));
+
+    $to = $this->get('/login/studio')->assertRedirect()->headers->get('Location');
     parse_str(parse_url($to, PHP_URL_QUERY), $q);
     expect($to)->toStartWith(config('services.studio.url').'/oauth/authorize')
         ->and($q['scope'])->toBe('cms:login')
@@ -32,7 +34,7 @@ it('weigert een verkeerde state', function () {
     Http::fake();
     $this->withSession(['studio_login' => ['verifier' => 'x', 'state' => 'abc']])
         ->get('/auth/studio/callback?code=c&state=nep')
-        ->assertForbidden();
+        ->assertRedirect('/login');
     $this->assertGuest();
     Http::assertNothingSent();
 });
