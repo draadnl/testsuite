@@ -19,6 +19,8 @@ type Result = {
 type Run = {
     id: number;
     url: string;
+    voor_url: string | null;
+    design_url: string | null;
     type: string;
     themes: string[];
     status: 'wachtrij' | 'bezig' | 'klaar' | 'mislukt';
@@ -33,7 +35,8 @@ type Run = {
 type Earlier = { id: number; url: string; type: string; themes: string[]; status: string; score: number | null; created_at: string };
 type Uitz = { id: number; theme: string; check_id: string; title: string; path: string | null; reden: string | null; created_at: string };
 type Spel = { word: string; suggest: string[]; pages: { url: string; zin: string }[] };
-type Props = { run: Run; themes: Theme[]; shotBase: string; previous: { id: number; score: number | null; created_at: string } | null; history: [number | null, string][]; earlier: Earlier[]; uitzonderingen: Uitz[]; spelling: Spel[] };
+type Voor = { url: string; score: number | null; themes: Record<string, number | null>; pages: number; shots: Record<string, string> };
+type Props = { run: Run; themes: Theme[]; shotBase: string; previous: { id: number; score: number | null; created_at: string } | null; voor: Voor | null; history: [number | null, string][]; earlier: Earlier[]; uitzonderingen: Uitz[]; spelling: Spel[] };
 
 const W: Record<Sev, number> = { kritiek: 10, hoog: 5, middel: 2, laag: 1 };
 const SEV: Record<Sev, string> = { kritiek: 'Kritiek', hoog: 'Hoog', middel: 'Middel', laag: 'Laag' };
@@ -42,7 +45,7 @@ const STN: Record<St, string> = { nieuw: 'Nieuw', open: 'Nog open', opgelost: 'O
 export default function RunPage(props: Props) {
     const { run } = props;
     const running = run.status === 'wachtrij' || run.status === 'bezig';
-    const { stop } = usePoll(1500, { only: ['run', 'previous', 'history'] }, { autoStart: running });
+    const { stop } = usePoll(1500, { only: ['run', 'previous', 'voor', 'history'] }, { autoStart: running });
     useEffect(() => {
         if (!running) stop();
     }, [running, stop]);
@@ -81,7 +84,7 @@ function Busy({ run, themes }: Props) {
     const pct = Math.round(run.status === 'wachtrij' ? 0 : at === 0 ? 5 : at === 1 ? 10 : at === 2 ? 15 + (65 * done) / Math.max(pages.length, 1) : at === 3 ? 85 : 95);
     const withLh = run.themes.includes('snelheid');
     const phases: [string, string, string][] = [
-        ['kiezen', "Pagina's vinden", pages.length ? `${pages.length} pagina${pages.length === 1 ? '' : "'s"}` : 'Links op de homepage'],
+        ['kiezen', "Pagina's vinden", pages.length ? `${pages.length} pagina${pages.length === 1 ? '' : "'s"}` : run.type === 'volledig' ? 'Sitemap lezen' : 'Links op de homepage'],
         ['site', 'Site-checks', 'HTTPS, headers, robots.txt, sitemap'],
         ['meten', "Pagina's meten", `${done} van ${pages.length || '…'} pagina's`],
         ['lighthouse', 'Lighthouse', withLh ? 'Mobiel en desktop, eerste pagina' : 'Niet gekozen'],
@@ -94,8 +97,13 @@ function Busy({ run, themes }: Props) {
             <div className="doek run-hero">
                 <div style={{ display: 'grid', gap: '1rem', minWidth: 0 }}>
                     <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
-                        {TYPE[run.type]} · {host(run.url)} · {themesLabel(run.themes, themes).toLowerCase()}
+                        {TYPE[run.type]} · {run.voor_url ? `${host(run.voor_url)} → ${host(run.url)}` : host(run.url)} · {themesLabel(run.themes, themes).toLowerCase()}
                     </span>
+                    {run.voor_url && run.status === 'bezig' && (
+                        <span className="small" style={{ color: 'var(--on-dark-muted)' }}>
+                            {pages[0] && host(pages[0].url) === host(run.url) ? 'Stap 2 van 2: dezelfde pagina\'s op het na-adres.' : 'Stap 1 van 2: steekproef op het voor-adres.'}
+                        </span>
+                    )}
                     <h2>
                         {run.status === 'wachtrij' ? 'De test staat in de rij. ' : 'De suite meet. '}
                         <em className="r">Je kunt dit scherm sluiten.</em>
@@ -218,7 +226,7 @@ function Spark({ hist }: { hist: [number | null, string][] }) {
     );
 }
 
-function Report({ run, result, themes, shotBase, previous, history, earlier, uitzonderingen: alleUitz, spelling }: Props & { result: Result }) {
+function Report({ run, result, themes, shotBase, previous, voor, history, earlier, uitzonderingen: alleUitz, spelling }: Props & { result: Result }) {
     // Woordenlijst (inhoud|spel:…) staat los van de uitgezonderde bevindingen.
     const woorden = alleUitz.filter((u) => u.theme === 'inhoud');
     const uitzonderingen = alleUitz.filter((u) => u.theme !== 'inhoud');
@@ -295,9 +303,15 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                         </span>
                         <span>{longDay(run.created_at)}</span>
                         <span>{themesLabel(run.themes, themes)}</span>
+                        {run.design_url && (
+                            <a href={run.design_url} target="_blank" rel="noreferrer">
+                                Ontwerp: {host(run.design_url) + path(run.design_url).replace(/\/$/, '')}
+                            </a>
+                        )}
                         <span>suite demo</span>
                     </div>
                     <h1>{host(run.url)}</h1>
+                    {voor && <p className="small">Vergeleken met {host(voor.url)}: dezelfde {voor.pages} pagina's.</p>}
                 </div>
                 <div className="actions">
                     <button className="btn btn-accent btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
@@ -333,7 +347,24 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                             <span>{!complete ? "Kies alle thema's voor een totaal" : run.themes.length === 1 ? `Alleen ${name(run.themes[0])} · van 100` : 'van 100 · topsite vanaf 90'}</span>
                         </div>
                     </div>
-                    {complete && history.length > 1 ? (
+                    {voor ? (
+                        <div className="a-trend">
+                            <div className="a-trend-h">
+                                <span>
+                                    Voor {voor.score ?? '–'} · na {total ?? '–'}
+                                </span>
+                                {complete && voor.score != null && (
+                                    <span>
+                                        <b>
+                                            {total! - voor.score >= 0 ? '+' : ''}
+                                            {total! - voor.score}
+                                        </b>{' '}
+                                        t.o.v. {host(voor.url)}
+                                    </span>
+                                )}
+                            </div>
+                        </div>
+                    ) : complete && history.length > 1 ? (
                         <div className="a-trend">
                             <div className="a-trend-h">
                                 <span>Laatste {history.length} tests</span>
@@ -369,7 +400,7 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                                     <span className="nm">{t.name}</span>
                                     <span className="row">
                                         <Counter value={null} px={3} tone="light" on={LIGHT.off} />
-                                        <span className="pips">{t.demo ? 'Niet gekozen' : 'Nog niet in demo'}</span>
+                                        <span className="pips">{t.key === 'ontwerp' ? 'Zonder ontwerp' : t.demo ? 'Niet gekozen' : 'Nog niet in demo'}</span>
                                     </span>
                                     <span className="meter">
                                         <i style={{ width: 0 }} />
@@ -388,6 +419,7 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                                 <span className="meter">
                                     <i style={{ width: s + '%' }} />
                                 </span>
+                                {voor && <VoorDelta was={voor.themes[t.key]} nu={s} />}
                             </button>
                         );
                     })}
@@ -403,6 +435,14 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                                 <>
                                     {' · '}
                                     <a href="#uitgezonderd">{exGroups.length} uitgezonderd</a>
+                                </>
+                            )}
+                            {list.length > 0 && (
+                                <>
+                                    {' · '}
+                                    <a href={`/tests/${run.id}/werklijst.csv`} download>
+                                        Download als CSV
+                                    </a>
                                 </>
                             )}
                         </span>
@@ -502,8 +542,12 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                 <div className="a-side">
                     <div className="card">
                         <div className="side-h">
-                            <h3>Sinds vorige test</h3>
-                            {previous ? (
+                            <h3>{voor ? 'Voor en na' : 'Sinds vorige test'}</h3>
+                            {voor ? (
+                                <span className="small">
+                                    {host(voor.url)} · {voor.score ?? '–'}
+                                </span>
+                            ) : previous ? (
                                 <Link className="more" href={`/tests/${previous.id}`}>
                                     {day(previous.created_at)} · {previous.score ?? '–'} <Pijl />
                                 </Link>
@@ -511,7 +555,7 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                                 <span className="small">Eerste test</span>
                             )}
                         </div>
-                        {previous ? (
+                        {previous || voor ? (
                             <div className="diff3">
                                 {(
                                     [
@@ -589,8 +633,20 @@ function Report({ run, result, themes, shotBase, previous, history, earlier, uit
                     </button>
                 </div>
             )}
-            <PagesStage pages={run.pages ?? []} findings={all} shotBase={shotBase} withShots />
+            <PagesStage pages={run.pages ?? []} findings={all} shotBase={shotBase} withShots voor={voor ? { host: host(voor.url), base: shotBase + '/voor', shots: voor.shots } : undefined} />
         </>
+    );
+}
+
+/** Op een themavak bij voor en na: "voor 70 · +7". */
+function VoorDelta({ was, nu }: { was: number | null | undefined; nu: number }) {
+    if (was == null) return <span className="vdelta">voor: niet gemeten</span>;
+    const d = nu - was;
+
+    return (
+        <span className="vdelta">
+            voor {was} · <b className={d > 0 ? 'up' : d < 0 ? 'down' : ''}>{d > 0 ? `+${d}` : d < 0 ? `−${-d}` : 'gelijk'}</b>
+        </span>
     );
 }
 

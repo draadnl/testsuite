@@ -26,8 +26,15 @@ class Run extends Model
         if ($this->status !== 'klaar' || ! isset($this->result['checks'])) {
             return false;
         }
-        $score = \App\Support\Score::calculate(Uitzondering::filterChecks($this->result['checks'], Uitzondering::voor($this->url)), $this->themes);
-        $this->update(['score' => $score['total'], 'result' => [...$this->result, ...$score]]);
+        $uitz = Uitzondering::voor($this->url);
+        $score = \App\Support\Score::calculate(Uitzondering::filterChecks($this->result['checks'], $uitz), $this->themes);
+        $result = [...$this->result, ...$score];
+        // Voor en na: het voor-adres telt met de uitzonderingen van het na-adres (zelfde paden), anders lijkt een uitzondering "opgelost".
+        if (isset($result['voor']['checks'])) {
+            $v = \App\Support\Score::calculate(Uitzondering::filterChecks($result['voor']['checks'], $uitz), $this->themes);
+            $result['voor'] = [...$result['voor'], 'score' => $v['total'], 'themes' => $v['themes'], 'findings' => $v['findings']];
+        }
+        $this->update(['score' => $score['total'], 'result' => $result]);
 
         return true;
     }

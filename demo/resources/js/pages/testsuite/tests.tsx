@@ -13,7 +13,7 @@ type Row = {
     pages: number;
     created_at: string;
     duur: number | null;
-    prev: { score: number | null; created_at: string } | null;
+    prev: { score: number | null; created_at: string; voor?: string } | null;
 };
 
 // Scorebanden, dezelfde grenzen als label().
@@ -327,6 +327,15 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                                     <td>
                                         {t.status !== 'klaar' ? (
                                             <span className="delta none">–</span>
+                                        ) : t.prev?.voor ? (
+                                            <>
+                                                <span className={'delta ' + ((d ?? 0) >= 0 ? 'up' : 'down')}>
+                                                    {t.prev.score ?? '–'} → {t.score ?? '–'}
+                                                </span>
+                                                <span className="small" style={{ display: 'block' }}>
+                                                    voor en na
+                                                </span>
+                                            </>
                                         ) : d == null ? (
                                             <span className="delta none">Eerste test</span>
                                         ) : (

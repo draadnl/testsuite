@@ -98,7 +98,7 @@ export type Theme = { key: string; name: string; demo: boolean };
 
 export const themesLabel = (keys: string[], themes: Theme[]) => {
     const demo = themes.filter((t) => t.demo);
-    if (keys.length >= demo.length) return "Alle thema's";
+    if (demo.every((t) => keys.includes(t.key))) return "Alle thema's" + (keys.includes('ontwerp') ? ', met ontwerp' : '');
     if (keys.length === 1) return 'Alleen ' + themes.find((t) => t.key === keys[0])?.name;
     return keys.length + " thema's";
 };

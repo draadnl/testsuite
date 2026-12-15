@@ -1,5 +1,5 @@
 // Draad Testsuite runner (demo).
-// In:  JSON op stdin {url, type: "pagina"|"steekproef", themes: [...], maxPages, outDir}
+// In:  JSON op stdin {url, type: "pagina"|"steekproef"|"volledig", themes: [...], maxPages, outDir}
 // Uit: één JSON-regel per gebeurtenis op stdout: {ev:"phase"|"page"|"done"|"error", ...}
 import { chromium } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
@@ -51,6 +51,49 @@ async function spelling(text) {
   }
   return [...out.values()];
 }
+
+// Ontwerp vergelijken: per rol de stijl van het eerste zichtbare element. ponytail: eerste element per
+// rol en alleen ontwerp-pagina 1 tegen site-pagina 1; de echte versie koppelt ontwerppagina's aan sjablonen.
+const ROLES = [
+  ['h1', 'Kop 1', 'h1'], ['h2', 'Kop 2', 'h2'], ['h3', 'Kop 3', 'h3'],
+  ['tekst', 'Lopende tekst', 'main p, article p, p'],
+  ['link', 'Link in tekst', 'p a'],
+  ['knop', 'Knop', 'button, .btn, .button, a[class*="btn"], a[class*="button"], input[type=submit]'],
+  ['veld', 'Invoerveld', 'input[type=text], input[type=email], input[type=search], textarea'],
+];
+const PROPS = { font: 'lettertype', size: 'tekstgrootte', weight: 'dikte', lh: 'regelhoogte', color: 'tekstkleur', bg: 'achtergrond', radius: 'afronding', pad: 'binnenruimte' };
+const styles = (p) => p.evaluate((roles) => {
+  const out = {};
+  for (const [key, , sel] of roles) {
+    const el = [...document.querySelectorAll(sel)].find((e) => e.offsetWidth > 0 && e.offsetHeight > 0 && getComputedStyle(e).visibility !== 'hidden');
+    if (!el) continue;
+    const s = getComputedStyle(el);
+    out[key] = {
+      font: s.fontFamily.split(',')[0].replace(/["']/g, '').trim().toLowerCase(),
+      size: parseFloat(s.fontSize), weight: +s.fontWeight, lh: s.lineHeight === 'normal' ? null : parseFloat(s.lineHeight), color: s.color,
+      ...(key === 'knop' || key === 'veld' ? { bg: s.backgroundColor, radius: parseFloat(s.borderTopLeftRadius), pad: parseFloat(s.paddingLeft) } : {}),
+    };
+  }
+  return out;
+}, ROLES);
+// Kleurverschil ΔE (CIE76). ponytail: CIE76 is grover dan ΔE2000; drempel 5 = duidelijk zichtbaar.
+const rgba = (c) => (c?.match(/[\d.]+/g) || []).map(Number);
+const lab = ([r, g, b]) => {
+  const f = (v) => ((v /= 255) > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92);
+  const [R, G, B] = [f(r), f(g), f(b)];
+  const xyz = [(R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, R * 0.2126 + G * 0.7152 + B * 0.0722, (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883].map((v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116));
+  return [116 * xyz[1] - 16, 500 * (xyz[0] - xyz[1]), 200 * (xyz[1] - xyz[2])];
+};
+const deltaE = (a, b) => {
+  const [x, y] = [rgba(a), rgba(b)];
+  const clear = (c) => c.length === 4 && c[3] === 0;
+  if (clear(x) || clear(y)) return clear(x) === clear(y) ? 0 : 100;
+  return Math.hypot(...lab(x).map((v, i) => v - lab(y)[i]));
+};
+const near = (a, b) => a == null || b == null || Math.abs(a - b) <= Math.max(2, Math.abs(a) * 0.05); // ±2px of ±5%
+const same = (prop, a, b) => (prop === 'color' || prop === 'bg' ? deltaE(a, b) <= 5 : prop === 'font' ? a === b : prop === 'weight' ? Math.abs(a - b) < 100 : near(a, b));
+const hex = (c) => { const [r, g, b, a] = rgba(c); return a === 0 ? 'transparant' : '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join(''); };
+const show = (prop, v) => (v == null ? '–' : prop === 'color' || prop === 'bg' ? hex(v) : typeof v === 'number' && prop !== 'weight' ? `${Math.round(v * 10) / 10}px` : String(v));
 
 // TLS-handdruk; met version alleen die ene versie (om te zien of oude versies nog werken).
 function tlsInfo(host, version) {
@@ -177,6 +220,34 @@ try {
       if (pages.length >= (input.maxPages || 10)) break;
     }
   }
+  if (input.type === 'volledig') {
+    // Alle pagina's uit de sitemap (ook sitemap-index); zonder sitemap: links volgen vanaf de home.
+    // ponytail: max maxPages pagina's (demo 50, ±15 s per pagina); de echte versie verdeelt over meerdere workers.
+    const max = input.maxPages || 50;
+    const seen = new Set(pages.map((u) => { const x = new URL(u); return x.origin + x.pathname; }));
+    const push = (l) => {
+      try {
+        const u = new URL(l, start.origin);
+        if (u.host !== start.host || /\.(pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|xml)$/i.test(u.pathname)) return;
+        const k = u.origin + u.pathname;
+        if (!seen.has(k) && pages.length < max) { seen.add(k); pages.push(k); }
+      } catch {}
+    };
+    const robotsTxt = (await get(start.origin + '/robots.txt')).text || '';
+    const maps = [...robotsTxt.matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => m[1]);
+    if (!maps.length) maps.push(start.origin + '/sitemap.xml');
+    for (let n = 0; n < maps.length && n < 20 && pages.length < max; n++) {
+      const xml = (await get(maps[n])).text || '';
+      const locs = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/g)].map((m) => m[1].replace(/&amp;/g, '&'));
+      if (/<sitemapindex/.test(xml)) maps.push(...locs); else locs.forEach(push);
+    }
+    if (pages.length < 2) {
+      for (let n = 0; n < pages.length && pages.length < max; n++) {
+        const html = (await get(pages[n])).text || '';
+        for (const [, h] of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)/gi)) push(h.replace(/&amp;/g, '&'));
+      }
+    }
+  }
   emit({ ev: 'pages', pages });
 
   // 2. Sitebrede checks (één keer)
@@ -225,7 +296,7 @@ try {
 
   // 3. Per pagina
   const trackersSeen = new Set();
-  const pageOut = [], spell = [];
+  const pageOut = [], spell = [], headCache = new Map(); // menu-links staan op elke pagina: één keer checken
   for (const [i, url] of pages.entries()) {
     if (i === 0) emit({ ev: 'phase', key: 'meten' });
     emit({ ev: 'page', i, n: pages.length, url });
@@ -248,7 +319,7 @@ try {
       add('werking', 'requests', 'Alle bestanden laden', 'hoog', !failed.length, url, failed.slice(0, 5).join('\n') || null, 'Repareer of verwijder de bestanden die niet laden.');
       const links = [...new Set(await p.$$eval('a[href]', (as) => as.map((a) => a.href).filter((h) => h.startsWith('http'))))].filter((h) => new URL(h).host === start.host).slice(0, 15);
       const broken = [];
-      for (const l of links) { const r = await get(l, { method: 'HEAD' }); if (r.status >= 400) broken.push(`${r.status} ${l}`); }
+      for (const l of links) { if (!headCache.has(l)) headCache.set(l, (await get(l, { method: 'HEAD' })).status); if (headCache.get(l) >= 400) broken.push(`${headCache.get(l)} ${l}`); }
       add('werking', 'links', 'Interne links werken', 'hoog', !broken.length, url, broken.join('\n') || null, 'Pas de links aan of zet een doorverwijzing op de oude adressen.');
     }
 
@@ -307,6 +378,36 @@ try {
     }
     pageOut.push({ url, status, title: meta.title, shot });
     await p.close();
+  }
+
+  if (input.design && want('ontwerp')) {
+    // Ontwerp en eerste sitepagina op drie breedtes; per rol en eigenschap één check over alle breedtes.
+    const diff = {};
+    const dp = await ctx.newPage(), sp = await ctx.newPage();
+    try {
+      for (const w of [375, 768, 1440]) {
+        for (const [p, u] of [[dp, input.design], [sp, pages[0]]]) { await p.setViewportSize({ width: w, height: 900 }); await p.goto(u, { waitUntil: 'load', timeout: 45000 }); await p.waitForTimeout(1500); }
+        const [d, s] = [await styles(dp), await styles(sp)];
+        for (const [role] of ROLES) {
+          if (!d[role] || !s[role]) continue; // ponytail: rol ontbreekt aan één kant, dan niets te vergelijken
+          for (const prop of Object.keys(PROPS)) {
+            if (!(prop in d[role])) continue;
+            const k = `${role}-${prop}`;
+            diff[k] ??= { role, prop, fails: [] };
+            if (!same(prop, d[role][prop], s[role][prop])) diff[k].fails.push(`${w}: ontwerp ${show(prop, d[role][prop])}, site ${show(prop, s[role][prop])}`);
+          }
+        }
+      }
+      const SEVS = { font: 'hoog', color: 'middel', size: 'middel', bg: 'middel', weight: 'middel', lh: 'laag', radius: 'laag', pad: 'laag' };
+      for (const { role, prop, fails } of Object.values(diff)) {
+        const name = ROLES.find((r) => r[0] === role)[1];
+        add('ontwerp', `${role}-${prop}`, `${name}: ${PROPS[prop]} als in het ontwerp`, SEVS[prop], !fails.length, pages[0], fails.join('\n') || null, `Zet de ${PROPS[prop]} van ${name.toLowerCase()} gelijk aan het ontwerp, of markeer het als bewuste keuze.`);
+      }
+      if (!Object.keys(diff).length) add('ontwerp', 'rollen', 'Ontwerp en site hebben vergelijkbare onderdelen', 'hoog', false, input.design, 'Geen koppen, tekst of knoppen gevonden aan beide kanten.', 'Controleer of het ontwerp-adres een gewone HTML-pagina is.');
+    } catch (e) {
+      add('ontwerp', 'laden', 'Ontwerp is te openen', 'kritiek', false, input.design, String(e.message).slice(0, 200), 'Controleer het ontwerp-adres. Previews achter het Studio-wachtwoord kan de demo nog niet openen.');
+    }
+    await dp.close(); await sp.close();
   }
 
   if (want('veiligheid')) {

@@ -595,3 +595,14 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 /* Mislukte test: opnieuw */
 .t-fail{display:grid;gap:.15rem;justify-items:start}
 .t-fail .linkbtn{padding:0}
+
+/* Voor en na */
+.vdelta{font-size:.78rem;color:var(--muted)}
+.vdelta b{font-weight:700;color:var(--fg)}
+.vdelta b.up{color:var(--ok)}
+.vdelta b.down{color:var(--accent-ink)}
+.ttile.low .vdelta,.ttile.low .vdelta b{color:var(--on-dark-muted)}
+.ttile.low .vdelta b.up{color:#7fd39e}
+.ttile.low .vdelta b.down{color:#ff9a8a}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.stage-devices.is-voor .dev{outline:3px dashed var(--accent);outline-offset:4px}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Counter, host, label, Pijl, day, TYPE, themesLabel, type Theme } from '@/components/testsuite';
 
@@ -6,15 +7,21 @@ type Recent = { id: number; url: string; type: string; themes: string[]; status:
 const TYPES = [
     { v: 'pagina', b: 'Eén pagina', dur: '± 2 min', what: 'Alleen het ingevoerde adres.' },
     { v: 'steekproef', b: 'Steekproef', dur: '± 5 min', what: "10 pagina's: home, vaste pagina's, één per sjabloon." },
-    { v: 'volledig', b: 'Volledige scan', dur: 'Nog niet in demo', what: "Alle pagina's, plus een werklijst.", off: true },
-    { v: 'voorna', b: 'Voor en na', dur: 'Nog niet in demo', what: "Twee adressen, dezelfde 10 pagina's.", off: true },
+    { v: 'volledig', b: 'Volledige scan', dur: 'Hangt af van grootte', what: "Alle pagina's, plus een werklijst." },
+    { v: 'voorna', b: 'Voor en na', dur: '± 10 min', what: "Twee adressen, dezelfde 10 pagina's." },
 ];
-const NAMES: Record<string, string> = { pagina: 'Test één pagina', steekproef: 'Start de steekproef' };
-const EST: Record<string, string> = { pagina: 'Klaar in ongeveer 2 minuten.', steekproef: 'Klaar in ongeveer 5 minuten.' };
+const NAMES: Record<string, string> = { pagina: 'Test één pagina', steekproef: 'Start de steekproef', volledig: 'Start de volledige scan', voorna: 'Start voor en na' };
+const EST: Record<string, string> = {
+    pagina: 'Klaar in ongeveer 2 minuten.',
+    steekproef: 'Klaar in ongeveer 5 minuten.',
+    volledig: "Pagina's uit de sitemap, in de demo maximaal 50. Reken op een kwartier.",
+    voorna: 'Klaar in ongeveer 10 minuten.',
+};
 
 export default function Start({ themes, recent }: { themes: Theme[]; recent: Recent[] }) {
     const demoKeys = themes.filter((t) => t.demo).map((t) => t.key);
-    const form = useForm({ url: 'https://', type: 'steekproef', themes: demoKeys, noindex: false, extra: '' });
+    const form = useForm({ url: 'https://', url2: 'https://', type: 'steekproef', themes: demoKeys, noindex: false, extra: '', design_url: '' });
+    const [withDesign, setWithDesign] = useState(false);
     const sel = form.data.themes;
     const all = sel.length === demoKeys.length;
     const toggle = (k: string) => form.setData('themes', sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
@@ -42,7 +49,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                     }}
                 >
                     <div className="field">
-                        <label htmlFor="url">Adres van de site</label>
+                        <label htmlFor="url">{form.data.type === 'voorna' ? 'Eerste adres (voor)' : 'Adres van de site'}</label>
                         <input className="url-big" type="url" id="url" value={form.data.url} onChange={(e) => form.setData('url', e.target.value)} autoComplete="url" />
                         {form.errors.url && <span className="err">{form.errors.url}</span>}
                         <label className="check" htmlFor="noindex">
@@ -57,8 +64,8 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                         <legend className="legend">Welke test?</legend>
                         <div className="types">
                             {TYPES.map((t) => (
-                                <label key={t.v} className={'type' + (t.off ? ' off' : '')}>
-                                    <input type="radio" name="type" value={t.v} disabled={t.off} checked={form.data.type === t.v} onChange={() => form.setData('type', t.v)} />
+                                <label key={t.v} className="type">
+                                    <input type="radio" name="type" value={t.v} checked={form.data.type === t.v} onChange={() => form.setData('type', t.v)} />
                                     <b>{t.b}</b>
                                     <span className="dur">{t.dur}</span>
                                     <span className="what">{t.what}</span>
@@ -66,6 +73,15 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                             ))}
                         </div>
                     </fieldset>
+
+                    {form.data.type === 'voorna' && (
+                        <div className="field">
+                            <label htmlFor="url2">Tweede adres (na)</label>
+                            <input type="url" id="url2" value={form.data.url2} onChange={(e) => form.setData('url2', e.target.value)} autoComplete="off" />
+                            <span className="hint">Beide adressen moeten dezelfde inhoud hebben, anders ziet de suite ook die verschillen. De score gaat over het na-adres.</span>
+                            {form.errors.url2 && <span className="err">{form.errors.url2}</span>}
+                        </div>
+                    )}
 
                     <div className="two">
                         <div className="field">
@@ -77,7 +93,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                         <label key={t.key} className={t.demo ? '' : 'off'}>
                                             <input type="checkbox" disabled={!t.demo} checked={sel.includes(t.key)} onChange={() => toggle(t.key)} />
                                             <b className="nm">{t.name}</b>
-                                            {!t.demo && <span>nog niet in demo</span>}
+                                            {!t.demo && <span>{t.key === 'ontwerp' ? 'via het ontwerp hieronder' : 'nog niet in demo'}</span>}
                                         </label>
                                     ))}
                                     <label className="msel-all">
@@ -91,7 +107,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                             {form.errors.themes && <span className="err">{form.errors.themes}</span>}
                         </div>
                         <div className="field">
-                            <label htmlFor="extra">Extra pagina's in de steekproef</label>
+                            <label htmlFor="extra">Extra pagina's{form.data.type === 'volledig' ? ' (buiten de sitemap)' : ' in de steekproef'}</label>
                             <input type="text" id="extra" placeholder="/contact, /vacatures" value={form.data.extra} onChange={(e) => form.setData('extra', e.target.value)} autoComplete="off" />
                             <span className="hint">Maximaal vijf, gescheiden door komma's.</span>
                         </div>
@@ -99,13 +115,31 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
 
                     <div className="design-box">
                         <label className="check" htmlFor="withDesign">
-                            <input type="checkbox" id="withDesign" disabled />{' '}
+                            <input
+                                type="checkbox"
+                                id="withDesign"
+                                checked={withDesign}
+                                onChange={(e) => {
+                                    setWithDesign(e.target.checked);
+                                    if (!e.target.checked) form.setData('design_url', '');
+                                }}
+                            />{' '}
                             <span>
-                                <b>Vergelijk met het ontwerp in Studio</b>
+                                <b>Vergelijk met het ontwerp</b>
                                 <br />
-                                <span className="small">Nog niet in de demo. Hier komt de koppeling met Studio: project en versie worden opgehaald via het domein.</span>
+                                <span className="small">Alleen de stijl: lettertype, kleuren, knoppen en afstanden, op 375, 768 en 1440 pixels. Zonder ontwerp vervalt het thema Ontwerp.</span>
                             </span>
                         </label>
+                        {withDesign && (
+                            <div className="field" style={{ marginTop: '1rem' }}>
+                                <label htmlFor="design_url">Adres van het ontwerp</label>
+                                <input type="url" id="design_url" placeholder="https://" value={form.data.design_url} onChange={(e) => form.setData('design_url', e.target.value)} autoComplete="off" />
+                                <span className="hint">
+                                    Een HTML-pagina van het ontwerp, vergeleken met de eerste pagina van de test. Later haalt de suite dit zelf op uit Studio via het domein; previews achter het Studio-wachtwoord kan de demo nog niet openen.
+                                </span>
+                                {form.errors.design_url && <span className="err">{form.errors.design_url}</span>}
+                            </div>
+                        )}
                     </div>
 
                     <div className="submit-row">

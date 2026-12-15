@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { path } from '@/components/testsuite';
 
+const pad = (u: string) => path(u).replace(/(.)\/$/, '$1');
+
 type Sev = 'kritiek' | 'hoog' | 'middel' | 'laag';
 type Page = { url: string; title?: string; status?: number; shot?: string };
 type F = { sev: Sev; st: string; pages: { url: string | null }[] };
@@ -9,13 +11,28 @@ const ORDER: Sev[] = ['kritiek', 'hoog', 'middel', 'laag'];
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Geteste pagina's: lijst links, lichtbak rechts, groot bekijken in een dialoog. */
-export default function PagesStage({ pages, findings, shotBase, withShots }: { pages: Page[]; findings: F[]; shotBase: string; withShots: boolean }) {
+type Voor = { host: string; base: string; shots: Record<string, string> };
+
+export default function PagesStage({ pages, findings, shotBase, withShots, voor }: { pages: Page[]; findings: F[]; shotBase: string; withShots: boolean; voor?: Voor }) {
+    const [side, setSide] = useState<'na' | 'voor'>('na');
     const [cur, setCur] = useState(0);
     const [w, setW] = useState<375 | 1440>(1440);
     const dlg = useRef<HTMLDialogElement>(null);
     const body = useRef<HTMLDivElement>(null);
     const page = pages[cur];
-    const src = (p: Page, width: number) => `${shotBase}/${p.shot}-${width}.jpg`;
+    const voorShot = (p: Page) => voor?.shots[pad(p.url)];
+    const isVoor = side === 'voor' && !!page && !!voorShot(page);
+    const src = (p: Page, width: number) => (side === 'voor' && voorShot(p) ? `${voor!.base}/${voorShot(p)}-${width}.jpg` : `${shotBase}/${p.shot}-${width}.jpg`);
+    // Wisselen tussen voor en na; zelfde pagina, zelfde scrollpositie, dus verschillen springen eruit.
+    const toggle = voor && (
+        <div className="seg" role="group" aria-label="Voor of na">
+            {(['voor', 'na'] as const).map((x) => (
+                <button key={x} type="button" aria-pressed={side === x} onClick={() => setSide(x)} disabled={x === 'voor' && !!page && !voorShot(page)}>
+                    {x === 'voor' ? 'Voor' : 'Na'}
+                </button>
+            ))}
+        </div>
+    );
     const onPage = (u: string) => findings.filter((f) => f.st !== 'opgelost' && f.pages.some((p) => p.url === u)).sort((a, b) => ORDER.indexOf(a.sev) - ORDER.indexOf(b.sev));
 
     const go = useCallback((d: number) => setCur((c) => (c + d + pages.length) % pages.length), [pages.length]);
@@ -83,11 +100,12 @@ export default function PagesStage({ pages, findings, shotBase, withShots }: { p
                     <div className="stage">
                         <div className="stage-top">
                             <span className="stage-n">{two(cur + 1)}</span>
-                            <a href={page.url} target="_blank" rel="noreferrer" className="stage-url">
-                                {page.url} <span aria-hidden="true">↗</span>
+                            <a href={isVoor ? `https://${voor!.host}${pad(page.url)}` : page.url} target="_blank" rel="noreferrer" className="stage-url">
+                                {isVoor ? `${voor!.host}${pad(page.url)}` : page.url} <span aria-hidden="true">↗</span>
                             </a>
+                            {toggle}
                         </div>
-                        <div className="stage-devices" key={page.url}>
+                        <div className={'stage-devices' + (isVoor ? ' is-voor' : '')} key={page.url + side}>
                             <button type="button" className="dev desk" onClick={() => open(cur, 1440)} aria-label={`${path(page.url)} op 1440 pixels groot bekijken`}>
                                 <span className="chrome" aria-hidden="true">
                                     <i />
@@ -143,6 +161,7 @@ export default function PagesStage({ pages, findings, shotBase, withShots }: { p
                         <b>{path(page.url)}</b>
                         <span>{page.title}</span>
                     </span>
+                    {toggle}
                     <div className="seg" role="group" aria-label="Breedte">
                         {([375, 1440] as const).map((x) => (
                             <button key={x} type="button" aria-pressed={w === x} onClick={() => setW(x)}>
@@ -163,7 +182,7 @@ export default function PagesStage({ pages, findings, shotBase, withShots }: { p
                     </button>
                 </div>
                 <div className="lb-body" ref={body}>
-                    <img key={page.url + w} className={'lb-img w' + w} src={src(page, w)} alt={`${path(page.url)} op ${w} pixels, volledige pagina`} />
+                    <img key={page.url + w + side} className={'lb-img w' + w} src={src(page, w)} alt={`${path(page.url)} op ${w} pixels, volledige pagina`} />
                 </div>
             </dialog>
         </section>

@@ -19,13 +19,60 @@ class RunTest implements ShouldQueue
 
     public int $tries = 1;
 
-    public function __construct(public Run $run) {}
+    public function __construct(public Run $run)
+    {
+        // Volledige scan: tot 50 pagina's à ±15 s. DB_QUEUE_RETRY_AFTER moet hierboven liggen.
+        if ($run->type === 'volledig') {
+            $this->timeout = 3600;
+        }
+        if ($run->type === 'voorna') {
+            $this->timeout = 1500; // twee steekproeven achter elkaar
+        }
+    }
 
     public function handle(): void
     {
         $run = $this->run;
         $run->update(['status' => 'bezig', 'phase' => 'kiezen']);
+        $input = [
+            'type' => $run->type,
+            'themes' => $run->themes,
+            'maxPages' => $run->type === 'volledig' ? 50 : 10,
+            'extra' => $run->extra ?? [],
+            'noindex' => $run->noindex,
+            'design' => $run->design_url,
+            'outDir' => Storage::disk('public')->path("runs/{$run->id}"),
+        ];
 
+        $voor = null;
+        if ($run->type === 'voorna') {
+            // Eerst een steekproef op het voor-adres, dan precies dezelfde paden op het na-adres.
+            $voor = $this->runner([...$input, 'url' => $run->voor_url, 'type' => 'steekproef', 'design' => null, 'outDir' => $input['outDir'].'/voor']);
+            $paths = array_map(fn ($p) => (parse_url($p['url'], PHP_URL_PATH) ?: '/').(($q = parse_url($p['url'], PHP_URL_QUERY)) ? "?$q" : ''), $voor['pages']);
+            $input = [...$input, 'type' => 'pagina', 'extra' => $paths];
+        }
+        $done = $this->runner([...$input, 'url' => $run->url]);
+
+        $score = Score::calculate(Uitzondering::filterChecks($done['checks'], Uitzondering::voor($run->url)), $run->themes);
+        $run->update([
+            'status' => 'klaar',
+            'phase' => null,
+            'pages' => $done['pages'],
+            'score' => $score['total'],
+            // Ruwe checks bewaren, zodat de score opnieuw kan na een nieuwe uitzondering.
+            'result' => [
+                ...$score, 'lighthouse' => $done['lighthouse'], 'checks' => $done['checks'], 'spelling' => $done['spelling'] ?? [],
+                ...($voor ? ['voor' => ['pages' => $voor['pages'], 'checks' => $voor['checks'], 'lighthouse' => $voor['lighthouse']]] : []),
+            ],
+            'finished_at' => now(),
+        ]);
+        $voor && $run->rescore(); // rekent ook de voor-score uit
+    }
+
+    /** Draait runner/cli.mjs en geeft het done-event terug; tussendoor voortgang naar de run. */
+    private function runner(array $input): array
+    {
+        $run = $this->run;
         $buffer = '';
         $done = null;
         $error = null;
@@ -42,17 +89,9 @@ class RunTest implements ShouldQueue
             };
         };
 
-        $result = Process::timeout(580)
+        $result = Process::timeout($this->timeout - 20)
             ->path(base_path('runner'))
-            ->input(json_encode([
-                'url' => $run->url,
-                'type' => $run->type,
-                'themes' => $run->themes,
-                'maxPages' => 10,
-                'extra' => $run->extra ?? [],
-                'noindex' => $run->noindex,
-                'outDir' => Storage::disk('public')->path("runs/{$run->id}"),
-            ]))
+            ->input(json_encode($input))
             ->run([config('testsuite.node'), 'cli.mjs'], function (string $type, string $out) use (&$buffer, $handle) {
                 if ($type !== 'out') {
                     return;
@@ -71,16 +110,7 @@ class RunTest implements ShouldQueue
             throw new \RuntimeException($error ?? trim($result->errorOutput()) ?: 'De runner stopte zonder resultaat.');
         }
 
-        $score = Score::calculate(Uitzondering::filterChecks($done['checks'], Uitzondering::voor($run->url)), $run->themes);
-        $run->update([
-            'status' => 'klaar',
-            'phase' => null,
-            'pages' => $done['pages'],
-            'score' => $score['total'],
-            // Ruwe checks bewaren, zodat de score opnieuw kan na een nieuwe uitzondering.
-            'result' => [...$score, 'lighthouse' => $done['lighthouse'], 'checks' => $done['checks'], 'spelling' => $done['spelling'] ?? []],
-            'finished_at' => now(),
-        ]);
+        return $done;
     }
 
     public function failed(?Throwable $e): void
