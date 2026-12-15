@@ -379,10 +379,6 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                     </tbody>
                 </table>
             </div>
-            <div className="list-foot small">
-                <span>Duur is van starten tot klaar, inclusief wachten in de rij.</span>
-                <span>Vergelijken kan alleen met een test van dezelfde soort op hetzelfde adres.</span>
-            </div>
         </section>
     );
 }

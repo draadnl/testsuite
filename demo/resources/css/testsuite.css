@@ -54,7 +54,6 @@ nav.tabs a[aria-current="page"]{background:var(--canvas);color:var(--fg)}
 .delta.up{color:var(--ok)} .delta.down{color:var(--accent-ink)} .delta.none{color:var(--muted);font-weight:400}
 .ini{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--line);font-size:.72rem;font-weight:700}
 .cap{display:block;font-size:.75rem;color:var(--accent-ink);font-weight:600}
-.list-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}
 .empty{padding:2rem;text-align:center;color:var(--muted)}
 .more{font-weight:700;font-size:.9rem;color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:.6rem}
 .more:hover .pijl{transform:translateX(.5rem)}
