@@ -1,9 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
-import { Counter, day, host, label, Pijl, TYPE, when, type Theme } from '@/components/testsuite';
+import { Counter, day, host, initials, label, Pijl, TYPE, when, type Theme } from '@/components/testsuite';
 
 type Row = {
     id: number;
+    door: string | null;
     url: string;
     type: string;
     themes: string[];
@@ -46,8 +47,8 @@ const toggle = <T,>(a: T[], v: T) => (a.includes(v) ? a.filter((x) => x !== v) :
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
 // Filters staan in de URL, zodat je een gefilterde lijst kunt delen of terugvinden.
-type F = { q: string; types: string[]; themes: string[]; status: string; period: string; from: string; to: string; bands: Band[]; sort: SortKey; dir: 'asc' | 'desc' };
-const EMPTY: F = { q: '', types: [], themes: [], status: '', period: '', from: '', to: '', bands: [], sort: 'datum', dir: 'desc' };
+type F = { q: string; types: string[]; themes: string[]; people: string[]; status: string; period: string; from: string; to: string; bands: Band[]; sort: SortKey; dir: 'asc' | 'desc' };
+const EMPTY: F = { q: '', types: [], themes: [], people: [], status: '', period: '', from: '', to: '', bands: [], sort: 'datum', dir: 'desc' };
 const readUrl = (): F => {
     const u = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
     const list = (k: string) => (u.get(k) ? u.get(k)!.split(',') : []);
@@ -57,6 +58,7 @@ const readUrl = (): F => {
         q: u.get('q') ?? '',
         types: list('soort'),
         themes: list('thema'),
+        people: list('door'),
         status: u.get('status') ?? '',
         period: u.get('periode') ?? '',
         from: u.get('van') ?? '',
@@ -72,6 +74,7 @@ const writeUrl = (f: F) => {
     set('q', f.q);
     set('soort', f.types);
     set('thema', f.themes);
+    set('door', f.people);
     set('status', f.status);
     set('periode', f.period);
     if (f.period === 'periode') {
@@ -94,6 +97,8 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
 
     const queue = runs.filter((r) => r.status === 'wachtrij').reverse();
     const openThemes = themes.filter((t) => t.available);
+    // Wie tests startte, met aantal; '' = van vóór de login.
+    const people = useMemo(() => Object.entries(runs.reduce<Record<string, number>>((a, r) => ({ ...a, [r.door ?? '']: (a[r.door ?? ''] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]), [runs]);
     const tname = (k: string) => themes.find((t) => t.key === k)?.name ?? k;
 
     // Alle filters behalve de scoreband; de band toont zo de verdeling binnen de rest van je selectie.
@@ -111,6 +116,7 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                 (!f.q || r.url.toLowerCase().includes(f.q.toLowerCase())) &&
                 (!f.types.length || f.types.includes(r.type)) &&
                 (!f.themes.length || f.themes.some((k) => r.themes.includes(k))) &&
+                (!f.people.length || f.people.includes(r.door ?? '')) &&
                 (!f.status || st === f.status) &&
                 t >= lo &&
                 t < hi
@@ -207,14 +213,15 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                         </div>
                     </details>
                     <details className="msel">
-                        <summary>Iedereen</summary>
+                        <summary>{!f.people.length ? 'Iedereen' : f.people.length === 1 ? f.people[0] || 'Onbekend' : `${f.people.length} personen`}</summary>
                         <div className="msel-pop" role="group" aria-label="Gestart door">
-                            <label className="off">
-                                <input type="checkbox" disabled />
-                                <b className="nm">Freek van der Horst</b>
-                                <span>{runs.length}</span>
-                            </label>
-                            <p className="msel-note small">Filteren op persoon komt met de Google-login. Er zijn nog geen gebruikers.</p>
+                            {people.map(([p, n]) => (
+                                <label key={p}>
+                                    <input type="checkbox" checked={f.people.includes(p)} onChange={() => up({ people: toggle(f.people, p) })} />
+                                    <b className="nm">{p || 'Onbekend'}</b>
+                                    <span>{n}</span>
+                                </label>
+                            ))}
                         </div>
                     </details>
                 </div>
@@ -288,16 +295,15 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                                 <tr key={t.id} onClick={(e) => !(e.target as HTMLElement).closest('a, button') && router.visit(`/tests/${t.id}`)}>
                                     <td>
                                         {t.status === 'klaar' ? (
-                                            <Counter value={t.score} px={3} />
-                                        ) : t.status === 'bezig' ? (
-                                            <span className="state">
-                                                <i className="cell b" />
-                                                Bezig
+                                            <span className="bscore">
+                                                <i className={'bmark b-' + bandOf(t)} title={t.score == null ? 'Zonder totaal' : label(t.score)} />
+                                                <Counter value={t.score} px={3} />
                                             </span>
-                                        ) : t.status === 'wachtrij' ? (
-                                            <span className="state">
-                                                <i className="cell" />
-                                                {queue.findIndex((x) => x.id === t.id) + 1}e in de rij
+                                        ) : t.status === 'bezig' || t.status === 'wachtrij' ? (
+                                            <span className={'bscore busy' + (t.status === 'bezig' ? ' on' : '')} title={t.status === 'bezig' ? 'Bezig' : `${queue.findIndex((x) => x.id === t.id) + 1}e in de rij`}>
+                                                <i className="bmark" />
+                                                <Counter value={null} px={3} />
+                                                {t.status === 'wachtrij' && <span className="small">{queue.findIndex((x) => x.id === t.id) + 1}e in de rij</span>}
                                             </span>
                                         ) : (
                                             <span className="t-fail">
@@ -351,8 +357,8 @@ export default function Tests({ runs, themes }: { runs: Row[]; themes: Theme[] }
                                         )}
                                     </td>
                                     <td>
-                                        <span className="ini" title="Freek van der Horst">
-                                            FH
+                                        <span className="ini" title={t.door ?? 'Onbekend'}>
+                                            {initials(t.door)}
                                         </span>
                                     </td>
                                     <td className="t-num">{duur(t.duur)}</td>

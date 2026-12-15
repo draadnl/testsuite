@@ -7,6 +7,7 @@ use App\Models\Run;
 use App\Models\Uitzondering;
 use App\Support\Score;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -23,7 +24,7 @@ class RunController extends Controller
 
     public function index()
     {
-        $runs = Run::latest('id')->get(['id', 'url', 'voor_url', 'type', 'themes', 'status', 'score', 'pages', 'result', 'created_at', 'finished_at']);
+        $runs = Run::with('user:id,name')->latest('id')->get(['id', 'user_id', 'url', 'voor_url', 'type', 'themes', 'status', 'score', 'pages', 'result', 'created_at', 'finished_at']);
 
         return Inertia::render('testsuite/tests', [
             'runs' => $runs->map(function (Run $r) use ($runs) {
@@ -31,7 +32,7 @@ class RunController extends Controller
                 $prev = $runs->first(fn ($p) => $p->id < $r->id && $site($p->url) === $site($r->url) && $p->type === $r->type && $p->status === 'klaar');
 
                 return [
-                    'id' => $r->id, 'url' => $r->url, 'type' => $r->type, 'themes' => $r->themes, 'status' => $r->status,
+                    'id' => $r->id, 'door' => $r->user?->name, 'url' => $r->url, 'type' => $r->type, 'themes' => $r->themes, 'status' => $r->status,
                     'score' => $r->score, 'capped' => $r->result['capped'] ?? false, 'pages' => count($r->pages ?? []),
                     'created_at' => $r->created_at, 'duur' => $r->finished_at ? (int) $r->created_at->diffInSeconds($r->finished_at) : null, 'prev' => $r->voor_url ? ['score' => $r->result['voor']['score'] ?? null, 'created_at' => $r->created_at, 'voor' => $r->voor_url] : ($prev ? ['score' => $prev->score, 'created_at' => $prev->created_at] : null),
                 ];
@@ -71,19 +72,82 @@ class RunController extends Controller
         }
 
         $data['extra'] = array_slice(array_values(array_filter(array_map('trim', explode(',', $data['extra'] ?? '')))), 0, 5);
-        $run = Run::create($data);
+        $run = Run::create([...$data, 'user_id' => $request->user()->id]);
         RunTest::dispatch($run);
 
         return to_route('runs.show', $run);
     }
 
     /** Zelfde test nog een keer, als nieuwe run (de mislukte blijft in de lijst staan). */
-    public function retry(Run $run)
+    public function retry(Request $request, Run $run)
     {
-        $new = Run::create($run->only(['url', 'voor_url', 'design_url', 'type', 'themes', 'noindex', 'extra']));
+        $new = Run::create([...$run->only(['url', 'voor_url', 'design_url', 'type', 'themes', 'noindex', 'extra']), 'user_id' => $request->user()->id]);
         RunTest::dispatch($new);
 
         return to_route('runs.show', $new);
+    }
+
+    /** Test met screenshots weg. Niet terwijl hij draait: de runner schrijft dan nog in de map. */
+    public function destroy(Run $run)
+    {
+        abort_if($run->status === 'bezig', 409, 'Deze test loopt nog.');
+        Storage::disk('public')->deleteDirectory("runs/{$run->id}");
+        $run->delete();
+
+        return to_route('runs.index');
+    }
+
+    /** Rapport als pdf: printpagina (resources/views/rapport) via Chromium uit de runner. ?klant=1 = zonder interne velden. */
+    public function pdf(Request $request, Run $run)
+    {
+        abort_unless($run->status === 'klaar' && $run->result, 404);
+        $klant = $request->boolean('klant');
+        $host = Uitzondering::site($run->url);
+        $uitz = Uitzondering::voor($run->url);
+        $sev = ['kritiek' => 0, 'hoog' => 1, 'middel' => 2, 'laag' => 3];
+        $findings = collect(Uitzondering::filterFindings($run->result['findings'] ?? [], $uitz))
+            ->sortBy(fn ($f) => [$sev[$f['sev']] ?? 9, -count($f['pages'])])
+            ->map(fn ($f) => [...$f, 'themeName' => Score::THEMES[$f['theme']] ?? $f['theme'],
+                'pages' => array_map(fn ($p) => ['path' => $p['url'] ? Uitzondering::pad($p['url']) : 'hele site', 'detail' => $p['detail'] ?? null], $f['pages'] ?: [['url' => null]])])
+            ->values()->all();
+        $count = collect($findings)->countBy('theme');
+        $label = fn (?int $n) => $n === null ? null : ($n < 50 ? 'Onvoldoende' : ($n < 75 ? 'Aandacht nodig' : ($n < 90 ? 'Goed' : 'Topsite')));
+        $themes = collect(Score::THEMES)->map(function ($name, $key) use ($run, $count, $label) {
+            $score = $run->result['themes'][$key] ?? null;
+            $note = $score !== null ? $label($score) : (in_array($key, Score::NOT_BUILT) ? 'Komt later' : 'Niet gekozen');
+
+            return ['name' => $name, 'score' => $score, 'note' => $note, 'count' => $count[$key] ?? 0];
+        })->values()->all();
+        $shotFile = ($run->pages[0]['shot'] ?? null) ? Storage::disk('public')->path("runs/{$run->id}/{$run->pages[0]['shot']}-1440.jpg") : null;
+        $typeNames = ['pagina' => 'Eén pagina', 'steekproef' => 'Steekproef', 'volledig' => 'Volledige scan', 'voorna' => 'Voor en na'];
+        $measured = count(array_filter($run->result['themes'] ?? [], fn ($v) => $v !== null));
+
+        $html = view('rapport', [
+            'run' => $run, 'klant' => $klant, 'host' => $host, 'type' => $typeNames[$run->type] ?? $run->type,
+            'date' => $run->created_at->locale('nl')->translatedFormat('j F Y'),
+            'pages' => count($run->pages ?? []), 'door' => $run->user?->name,
+            'themesLabel' => $run->score !== null ? "Alle thema's" : "{$measured} thema".($measured === 1 ? '' : "'s"),
+            'total' => $run->score, 'label' => $label($run->score), 'capped' => $run->result['capped'] ?? false, 'blocking' => $run->result['blocking'] ?? 0,
+            'voor' => $run->voor_url ? ['host' => Uitzondering::site($run->voor_url), 'score' => $run->result['voor']['score'] ?? null] : null,
+            'themes' => $themes, 'findings' => $findings,
+            'uitzonderingen' => $uitz->map->only(['title', 'path', 'reden'])->all(),
+            'spelling' => collect($run->result['spelling'] ?? [])->pluck('word')->unique()
+                ->reject(fn ($w) => $uitz->contains(fn ($u) => $u->check_id === 'spel:'.$w))->values()->all(),
+            'shot' => $shotFile && is_file($shotFile) ? 'data:image/jpeg;base64,'.base64_encode(file_get_contents($shotFile)) : null,
+            'logo' => str_replace('#faf4ef', '#141210', file_get_contents(public_path('draad-logo-licht.svg'))),
+        ])->render();
+
+        $in = tempnam(sys_get_temp_dir(), 'rapport').'.html';
+        $out = substr($in, 0, -5).'.pdf';
+        file_put_contents($in, $html);
+        try {
+            Process::timeout(90)->path(base_path('runner'))->run([config('testsuite.node'), 'pdf.mjs', $in, $out])->throw();
+            $name = 'rapport-'.$host.'-'.$run->created_at->format('Y-m-d').($klant ? '' : '-intern').'.pdf';
+
+            return response()->download($out, $name, ['Content-Type' => 'application/pdf'])->deleteFileAfterSend();
+        } finally {
+            @unlink($in);
+        }
     }
 
     /** Werklijst als CSV: één regel per bevinding per pagina, zonder uitzonderingen. Opent in Excel/Numbers. */
@@ -133,7 +197,7 @@ class RunController extends Controller
         }
 
         return Inertia::render('testsuite/run', [
-            'run' => $run->only(['id', 'url', 'voor_url', 'design_url', 'type', 'themes', 'status', 'phase', 'pages', 'score', 'error', 'noindex', 'created_at']) + [
+            'run' => $run->only(['id', 'url', 'voor_url', 'design_url', 'type', 'themes', 'status', 'phase', 'pages', 'score', 'error', 'noindex', 'created_at']) + ['door' => $run->user?->name,
                 'result' => $run->result ? [...collect($run->result)->except(['checks', 'voor'])->all(), 'findings' => [...$findings, ...$solved]] : null,
             ],
             'themes' => self::themeList(),

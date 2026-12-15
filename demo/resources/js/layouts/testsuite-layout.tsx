@@ -1,9 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useEffect, type ReactNode } from 'react';
+import { initials } from '@/components/testsuite';
 import '../../css/testsuite.css';
 
 export default function TestsuiteLayout({ children }: { children: ReactNode }) {
-    const { url } = usePage();
+    const { url, props } = usePage<{ auth: { user: { name: string; email: string } | null } }>();
+    const user = props.auth.user;
     const current = url === '/' ? 'starten' : url.startsWith('/tests/') ? 'test' : 'tests';
 
     // Open uitklaplijsten sluiten bij een klik ernaast, zoals in de mockup.
@@ -30,11 +32,16 @@ export default function TestsuiteLayout({ children }: { children: ReactNode }) {
                             Alle tests
                         </Link>
                     </nav>
-                    <div className="who">
-                        <span className="avatar" role="img" aria-label="Gebruiker" title="Gebruiker">
-                            FH
-                        </span>
-                    </div>
+                    {user && (
+                        <div className="who">
+                            <Link href="/logout" method="post" as="button" className="linkbtn who-out">
+                                Uitloggen
+                            </Link>
+                            <span className="avatar" role="img" aria-label={user.name} title={`${user.name} (${user.email})`}>
+                                {initials(user.name)}
+                            </span>
+                        </div>
+                    )}
                 </div>
             </header>
             <main>

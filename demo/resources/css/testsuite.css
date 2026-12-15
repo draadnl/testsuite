@@ -504,9 +504,9 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 .lf-count b{color:var(--fg);font-size:1rem}
 
 /* Score als filterknoppen */
-.lf-score{--b-onv:var(--accent-ink);--b-aan:#b98400;--b-goed:var(--fg);--b-top:var(--ok);--b-geen:var(--line)}
+.lf-score,.bscore{--b-onv:var(--accent-ink);--b-aan:#b98400;--b-goed:var(--fg);--b-top:var(--ok);--b-geen:var(--line)}
 .lf-score button i{width:.6rem;height:.6rem;border-radius:2px;background:var(--c)}
-.lf-score .b-onv{--c:var(--b-onv)} .lf-score .b-aan{--c:var(--b-aan)} .lf-score .b-goed{--c:var(--b-goed)} .lf-score .b-top{--c:var(--b-top)} .lf-score .b-geen{--c:var(--b-geen)}
+.lf-score .b-onv,.bscore .b-onv{--c:var(--b-onv)} .lf-score .b-aan,.bscore .b-aan{--c:var(--b-aan)} .lf-score .b-goed,.bscore .b-goed{--c:var(--b-goed)} .lf-score .b-top,.bscore .b-top{--c:var(--b-top)} .lf-score .b-geen,.bscore .b-geen{--c:var(--b-geen)}
 .lf-score button[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
 .lf-score .b-geen[aria-pressed="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
 .lf-score button:disabled{opacity:.45;cursor:default}
@@ -619,3 +619,23 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 .vn-scores b{font-size:1.1rem;color:var(--gold);padding-bottom:.35rem}
 .vn-scores b.up{color:#7fd39e}
 .vn-scores b.down{color:#ff9a8a}
+.who{display:flex;align-items:center;gap:.75rem}
+.who-out{color:var(--on-dark-muted);font-size:.85rem}
+.who-out:hover{color:#fff}
+.del-confirm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+/* Scoreband vooraan in de tabel, zelfde kleur als de filterknoppen */
+.bscore{display:inline-flex;align-items:center;gap:.6rem}
+.bmark{width:.6rem;height:.6rem;border-radius:2px;background:var(--c);flex:none}
+/* Lopende test: zelfde blokje en teller, transparant; bij bezig pulseren ze één voor één */
+.bscore.busy{--c:var(--line)}
+.bscore.busy .ctr{opacity:.3}
+.bscore.busy.on{--c:var(--accent)}
+.bscore.busy.on .bmark{animation:bpulse 1.2s ease-in-out infinite}
+.bscore.busy.on .ctr{opacity:1}
+.bscore.busy.on .ctr-d{opacity:.25;animation:bwave 1.2s ease-in-out infinite}
+.bscore.busy.on .ctr-d:nth-child(2){animation-delay:.2s}
+.bscore.busy.on .ctr-d:nth-child(3){animation-delay:.4s}
+@keyframes bpulse{50%{opacity:.3;transform:scale(.75)}}
+@keyframes bwave{40%{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.bscore.busy.on .bmark,.bscore.busy.on .ctr-d{animation:none}}
+

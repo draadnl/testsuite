@@ -20,6 +20,7 @@ type Run = {
     id: number;
     url: string;
     voor_url: string | null;
+    door: string | null;
     design_url: string | null;
     type: string;
     themes: string[];
@@ -66,12 +67,34 @@ export default function RunPage(props: Props) {
                     <div>
                         <button type="button" className="btn btn-accent" onClick={() => router.post(`/tests/${run.id}/opnieuw`)}>
                             Opnieuw uitvoeren <Pijl />
-                        </button>
+                        </button>{' '}
+                        <Verwijder id={run.id} />
                     </div>
                 </div>
             )}
             {run.status === 'klaar' && run.result && <Report {...props} result={run.result} />}
         </section>
+    );
+}
+
+/** Verwijderen met een tweede klik ter bevestiging, zonder browser-popup. */
+function Verwijder({ id }: { id: number }) {
+    const [zeker, setZeker] = useState(false);
+
+    return zeker ? (
+        <span className="del-confirm" role="group" aria-label="Test verwijderen">
+            <span className="small">Test en screenshots weg?</span>
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => router.delete(`/tests/${id}`)}>
+                Ja, verwijder
+            </button>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => setZeker(false)} autoFocus>
+                Nee
+            </button>
+        </span>
+    ) : (
+        <button type="button" className="btn btn-line btn-sm" onClick={() => setZeker(true)}>
+            Verwijderen
+        </button>
     );
 }
 
@@ -302,6 +325,7 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                             {pageCount} pagina{pageCount === 1 ? '' : "'s"}
                         </span>
                         <span>{longDay(run.created_at)}</span>
+                        {run.door && <span>door {run.door}</span>}
                         <span>{themesLabel(run.themes, themes)}</span>
                         {run.design_url && (
                             <a href={run.design_url} target="_blank" rel="noreferrer">
@@ -334,12 +358,13 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                     <button className="btn btn-accent btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
                         Loop dit rapport door met Claude <Pijl />
                     </button>
-                    <button className="btn btn-line btn-sm" type="button" disabled title="Komt later">
+                    <a className="btn btn-line btn-sm" href={`/tests/${run.id}/rapport.pdf`} title="Volledig rapport, met interne velden">
                         Pdf
-                    </button>
-                    <button className="btn btn-line btn-sm" type="button" disabled title="Komt later">
+                    </a>
+                    <a className="btn btn-line btn-sm" href={`/tests/${run.id}/rapport.pdf?klant=1`} title="Zonder interne velden, om naar de klant te sturen">
                         Klant-pdf
-                    </button>
+                    </a>
+                    <Verwijder id={run.id} />
                 </div>
             </div>
 

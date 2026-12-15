@@ -1,0 +1,31 @@
+<?php
+
+use App\Jobs\RunTest;
+use App\Models\Run;
+use App\Models\User;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+
+it('onthoudt wie een test start', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    $this->actingAs($user)->post('/tests', ['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking']])->assertRedirect();
+
+    expect(Run::sole()->user_id)->toBe($user->id);
+    Queue::assertPushed(RunTest::class);
+});
+
+it('verwijdert een test met zijn screenshots, maar niet terwijl hij loopt', function () {
+    Storage::fake('public');
+    $this->actingAs(User::factory()->create());
+    $run = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'klaar']);
+    Storage::disk('public')->put("runs/{$run->id}/shot.png", 'x');
+
+    $this->delete("/tests/{$run->id}")->assertRedirect('/tests');
+    expect(Run::count())->toBe(0);
+    Storage::disk('public')->assertMissing("runs/{$run->id}/shot.png");
+
+    $bezig = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'bezig']);
+    $this->delete("/tests/{$bezig->id}")->assertStatus(409);
+    expect(Run::count())->toBe(1);
+});

@@ -102,3 +102,10 @@ export const themesLabel = (keys: string[], themes: Theme[]) => {
     if (keys.length === 1) return 'Alleen ' + themes.find((t) => t.key === keys[0])?.name;
     return keys.length + " thema's";
 };
+
+/** "Freek van der Horst" -> "FH": eerste en laatste woord. */
+export const initials = (name: string | null | undefined) => {
+    const w = (name ?? '').split(/\s+/).filter(Boolean);
+
+    return w.length ? (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase() : '–';
+};
