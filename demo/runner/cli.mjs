@@ -415,7 +415,8 @@ try {
       let b;
       try { b = await engine.launch(); } catch (e) { process.stderr.write(`${label} start niet: ${e.message}\n`); continue; }
       const bctx = await b.newContext({ reducedMotion: 'reduce' });
-      for (const out of pageOut) {
+      for (const [j, out] of pageOut.entries()) {
+        emit({ ev: 'phase', key: `browsers:${label.split(' ')[0]} ${pages.indexOf(out.url) + 1}/${pages.length}:${(key === 'ff' ? 0 : 1) * pageOut.length + j}/${2 * pageOut.length}` });
         const p = await bctx.newPage();
         const errs = [], prob = [];
         p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 160)));

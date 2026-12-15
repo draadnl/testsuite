@@ -233,10 +233,15 @@ function Verwijder({ id }: { id: number }) {
 /* ---------- BEZIG ---------- */
 function Busy({ run, themes }: Props) {
     const pages = run.pages ?? [];
-    const done = pages.filter((p) => p.state === "klaar").length;
+    const withBr = run.themes.includes("schermen");
+    // phase "browsers:Safari 12/44:56/88": stap, wat er te lezen staat, en de voortgang over beide browsers.
+    const [phase, brLabel, brProg] = (run.phase ?? "kiezen").split(":");
+    const [brDone, brTotal] = (brProg ?? "0/1").split("/").map(Number);
+    const [brName, brAt] = [brLabel?.split(" ")[0], Number(brLabel?.split(" ")[1]?.split("/")[0] ?? 0) - 1]; // "Safari", rij-index
     const order = ["kiezen", "site", "meten", "browsers", "lighthouse", "score"];
-    const at =
-        run.status === "wachtrij" ? -1 : order.indexOf(run.phase ?? "kiezen");
+    const at = run.status === "wachtrij" ? -1 : order.indexOf(phase);
+    // Na het meten zijn alle pagina's klaar (de laatste krijgt geen eigen "klaar"-melding).
+    const done = at > 2 ? pages.length : pages.filter((p) => p.state === "klaar").length;
     const pct = Math.round(
         run.status === "wachtrij"
             ? 0
@@ -245,9 +250,10 @@ function Busy({ run, themes }: Props) {
               : at === 1
                 ? 10
                 : at === 2
-                  ? 15 + (65 * done) / Math.max(pages.length, 1)
+                  ? // Firefox en Safari duren samen ongeveer even lang als Chrome: elk een eigen stuk van de balk.
+                    10 + ((withBr ? 40 : 70) * done) / Math.max(pages.length, 1)
                   : at === 3
-                    ? 82
+                    ? 50 + (35 * brDone) / Math.max(brTotal, 1)
                     : at === 4
                       ? 88
                       : 95,
@@ -272,7 +278,11 @@ function Busy({ run, themes }: Props) {
         [
             "browsers",
             "Firefox en Safari",
-            run.themes.includes("schermen") ? "Dezelfde pagina's in Firefox en WebKit" : "Niet gekozen",
+            !run.themes.includes("schermen")
+                ? "Niet gekozen"
+                : brLabel
+                  ? `${brName}: pagina ${brAt + 1} van ${pages.length}`
+                  : "Dezelfde pagina's in Firefox en WebKit",
         ],
         [
             "lighthouse",
@@ -282,6 +292,24 @@ function Busy({ run, themes }: Props) {
         ["score", "Score", "Wegen en optellen"],
     ];
     const n = run.themes.length;
+    // Wat de suite op dit moment doet, in gewone taal.
+    const busyPage = pages.findIndex((p) => p.state === "bezig");
+    const now =
+        at === 2 && busyPage >= 0
+            ? `pagina ${busyPage + 1} van ${pages.length} in Chrome (${path(pages[busyPage].url)})`
+            : at === 3 && brName && pages[brAt]
+              ? `pagina ${brAt + 1} van ${pages.length} in ${brName} (${path(pages[brAt].url)})`
+              : at === 4
+                ? "snelheid meten met Lighthouse"
+                : null;
+    // Status per rij: na Chrome lopen Firefox en daarna Safari dezelfde lijst nog eens langs.
+    const rowState = (p: (typeof pages)[number], i: number): ["d" | "b" | "", string] => {
+        if (at < 3) return p.state === "klaar" ? ["d", "Klaar"] : p.state === "bezig" ? ["b", "Bezig in Chrome"] : ["", "Wacht"];
+        if (at > 3 || !brName) return ["d", "Klaar"];
+        if (i === brAt) return ["b", `Bezig in ${brName}`];
+        const prev = brName === "Safari" ? "Firefox" : "Chrome";
+        return ["d", i < brAt ? `${brName} klaar` : `${prev} klaar`];
+    };
 
     return (
         <>
@@ -334,7 +362,7 @@ function Busy({ run, themes }: Props) {
                     >
                         {run.status === "wachtrij"
                             ? "Blijft dit staan? Dan draait de wachtrij niet: php artisan queue:work"
-                            : `Gestart om ${time(run.created_at)}. Het rapport verschijnt hier vanzelf.`}
+                            : `Gestart om ${time(run.created_at)}, ${Math.max(0, Math.round((Date.now() - new Date(run.created_at).getTime()) / 60000))} minuten geleden. ${now ? `Nu: ${now}. ` : ""}Het rapport verschijnt hier vanzelf.`}
                     </p>
                 </div>
                 <div
@@ -357,8 +385,9 @@ function Busy({ run, themes }: Props) {
 
             <div className="phases">
                 {phases.map(([k, b, s], i) => {
+                    const skip = (k === "lighthouse" && !withLh) || (k === "browsers" && !withBr);
                     const state =
-                        at > i || (k === "lighthouse" && !withLh && at > 2)
+                        at > i || (skip && at > 2)
                             ? "done"
                             : at === i
                               ? "busy"
@@ -367,7 +396,9 @@ function Busy({ run, themes }: Props) {
                     return (
                         <div key={k} className={"phase " + state}>
                             <span className="st">
-                                {state === "done"
+                                {skip
+                                    ? "Overgeslagen"
+                                    : state === "done"
                                     ? "Klaar"
                                     : state === "busy"
                                       ? "Bezig"
@@ -406,7 +437,7 @@ function Busy({ run, themes }: Props) {
                             </tr>
                         </thead>
                         <tbody>
-                            {pages.map((p) => (
+                            {pages.map((p, pi) => (
                                 <tr key={p.url}>
                                     <td className="pg-url">{path(p.url)}</td>
                                     <td>
@@ -417,13 +448,7 @@ function Busy({ run, themes }: Props) {
                                                     <i
                                                         key={i}
                                                         className={
-                                                            "cell " +
-                                                            (p.state === "klaar"
-                                                                ? "d"
-                                                                : p.state ===
-                                                                    "bezig"
-                                                                  ? "b"
-                                                                  : "")
+                                                            "cell " + rowState(p, pi)[0]
                                                         }
                                                     />
                                                 ),
@@ -431,11 +456,7 @@ function Busy({ run, themes }: Props) {
                                         </span>
                                     </td>
                                     <td>
-                                        {p.state === "klaar"
-                                            ? "Klaar"
-                                            : p.state === "bezig"
-                                              ? "Bezig"
-                                              : "Wacht"}
+                                        {rowState(p, pi)[1]}
                                     </td>
                                 </tr>
                             ))}
