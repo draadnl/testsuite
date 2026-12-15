@@ -62,6 +62,8 @@ class RunTest implements ShouldQueue
             // Ruwe checks bewaren, zodat de score opnieuw kan na een nieuwe uitzondering.
             'result' => [
                 ...$score, 'lighthouse' => $done['lighthouse'], 'checks' => $done['checks'], 'spelling' => $done['spelling'] ?? [],
+                // Volledige scan: hoeveel pagina's de site heeft en welke niet getest zijn.
+                'found' => $done['found'] ?? 0, 'skipped' => $done['skipped'] ?? [],
                 ...($voor ? ['voor' => ['pages' => $voor['pages'], 'checks' => $voor['checks'], 'lighthouse' => $voor['lighthouse']]] : []),
             ],
             'finished_at' => now(),

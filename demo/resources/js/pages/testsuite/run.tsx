@@ -43,6 +43,8 @@ type Result = {
     themes: Record<string, number | null>;
     findings: Finding[];
     checked: number;
+    found?: number;
+    skipped?: string[];
     lighthouse: (Lh & { mobile?: Lh; desktop?: Lh }) | null;
 };
 type Run = {
@@ -1344,6 +1346,26 @@ function Report({
                         </svg>
                     </button>
                 </div>
+            )}
+            {!!run.result?.skipped?.length && (
+                <details className="wl-ex skip">
+                    <summary>
+                        <b>
+                            {run.pages?.length} van {run.result.found} pagina's getest.
+                        </b>{" "}
+                        De keuze is gespreid: eerst het menu, dan uit elk deel van de sitemap een paar. Een fout in een
+                        sjabloon zie je op één pagina al.
+                    </summary>
+                    <ul className="skip-list">
+                        {run.result.skipped.map((u) => (
+                            <li key={u}>
+                                <a href={u} target="_blank" rel="noreferrer">
+                                    {new URL(u).pathname}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                </details>
             )}
             <PagesStage
                 pages={run.pages ?? []}

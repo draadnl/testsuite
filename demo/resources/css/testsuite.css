@@ -674,6 +674,12 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 .wl-ex[open] summary::after{transform:rotate(-135deg);top:.6rem}
 .wl-ex summary:focus-visible{outline:2px solid var(--fg);outline-offset:4px;border-radius:4px}
 .wl-ex:not([open]) summary .small{margin-bottom:0}
+/* Volledige scan: niet-geteste pagina's */
+.skip{margin:0 0 1rem}
+.skip summary{font-size:.9rem;color:var(--muted)}
+.skip summary b{color:var(--fg)}
+.skip-list{columns:3 16rem;margin:.75rem 0 0;padding:0;list-style:none;font-size:.82rem;max-height:20rem;overflow:auto}
+.skip-list a{color:var(--muted);overflow-wrap:anywhere}
 /* Inloggen: één op één Studio (api/resources/css/portaal-inloggen.css + tokens uit portaal.css, develop). */
 .pi{--creme:#F2E8DF;--papier:#FAF4EF;--op-inkt:#CBBFB6;--geel:#E9BD3A;--rood:#E9513A;--ink:#141210;--muted:#5F544D;--pi-line:#E2D3C8;--brand:#C9402C;--brand-hover:#A9291E;--rood-zacht:#F6D9CF;--rood-ink:#A9291E;
   --korrel:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27220%27 height=%27220%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%27.9%27 numOctaves=%273%27 stitchTiles=%27stitch%27/%3E%3CfeColorMatrix values=%270 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27/%3E%3C/svg%3E");

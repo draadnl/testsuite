@@ -14,7 +14,7 @@ const NAMES: Record<string, string> = { pagina: 'Test één pagina', steekproef:
 const EST: Record<string, string> = {
     pagina: 'Klaar in ongeveer 2 minuten.',
     steekproef: 'Klaar in ongeveer 5 minuten.',
-    volledig: "Pagina's uit de sitemap, maximaal 50. Reken op een kwartier.",
+    volledig: "Maximaal 50 pagina's: het menu en uit elk deel van de sitemap een paar. Reken op een kwartier.",
     voorna: 'Klaar in ongeveer 10 minuten.',
 };
 

@@ -220,33 +220,54 @@ try {
       if (pages.length >= (input.maxPages || 10)) break;
     }
   }
+  let found = 0, skipped = [];
   if (input.type === 'volledig') {
     // Alle pagina's uit de sitemap (ook sitemap-index); zonder sitemap: links volgen vanaf de home.
     // ponytail: max maxPages pagina's (50, ±15 s per pagina); later verdelen we over meerdere workers.
     const max = input.maxPages || 50;
-    const seen = new Set(pages.map((u) => { const x = new URL(u); return x.origin + x.pathname; }));
-    const push = (l) => {
+    const key = (u) => u.origin + u.pathname;
+    const seen = new Set(pages.map((u) => key(new URL(u))));
+    const norm = (l) => {
       try {
-        const u = new URL(l, start.origin);
-        if (u.host !== start.host || /\.(pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|xml)$/i.test(u.pathname)) return;
-        const k = u.origin + u.pathname;
-        if (!seen.has(k) && pages.length < max) { seen.add(k); pages.push(k); }
-      } catch {}
+        const u = new URL(l.replace(/&amp;/g, '&'), start.origin);
+        // www.x.nl en x.nl tellen als dezelfde site (sitemaps noemen vaak de andere variant).
+        if (u.host.replace(/^www\./, '') !== start.host.replace(/^www\./, '') || /\.(pdf|jpe?g|png|gif|svg|webp|zip|docx?|xlsx?|xml)$/i.test(u.pathname)) return null;
+        return start.origin + u.pathname;
+      } catch { return null; }
     };
+    const push = (k) => { if (k && !seen.has(k) && pages.length < max) { seen.add(k); pages.push(k); } };
+    // Eerst het menu van de home: dat zijn de pagina's die ertoe doen.
+    const homeHtml = (await get(start.href)).text || '';
+    // Hooguit de helft van de plekken, anders eet een groot (mega)menu alles op.
+    const menuMax = Math.ceil(max / 2);
+    for (const blok of homeHtml.match(/<(nav|header)\b[\s\S]*?<\/\1>/gi) || []) for (const [, h] of blok.matchAll(/<a\s[^>]*href=["']([^"'#]+)/gi)) if (pages.length < menuMax) push(norm(h));
+    // Dan de sitemap, gespreid: per groep (eerste deel van het pad, bijv. /nieuws/) om de beurt één,
+    // zodat 300 nieuwsberichten niet alle plekken opeten. Eén fout in een sjabloon zie je op één bericht al.
     const robotsTxt = (await get(start.origin + '/robots.txt')).text || '';
     const maps = [...robotsTxt.matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => m[1]);
     if (!maps.length) maps.push(start.origin + '/sitemap.xml');
-    for (let n = 0; n < maps.length && n < 20 && pages.length < max; n++) {
+    const all = new Set();
+    for (let n = 0; n < maps.length && n < 50 && all.size < 20000; n++) {
       const xml = (await get(maps[n])).text || '';
-      const locs = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/g)].map((m) => m[1].replace(/&amp;/g, '&'));
-      if (/<sitemapindex/.test(xml)) maps.push(...locs); else locs.forEach(push);
+      const locs = [...xml.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]\s]+)/g)].map((m) => m[1]);
+      if (/<sitemapindex/.test(xml)) maps.push(...locs); else for (const l of locs) { const k = norm(l); if (k) all.add(k); }
     }
-    if (pages.length < 2) {
+    const groups = new Map();
+    for (const k of all) {
+      const parts = new URL(k).pathname.split('/').filter(Boolean);
+      const g = parts.length > 1 ? parts[0] : '';
+      groups.set(g, [...(groups.get(g) || []), k]);
+    }
+    const lists = [...groups.values()];
+    for (let i = 0; pages.length < max && lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) push(l[i]);
+    if (!all.size) {
       for (let n = 0; n < pages.length && pages.length < max; n++) {
         const html = (await get(pages[n])).text || '';
-        for (const [, h] of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)/gi)) push(h.replace(/&amp;/g, '&'));
+        for (const [, h] of html.matchAll(/<a\s[^>]*href=["']([^"'#]+)/gi)) push(norm(h));
       }
     }
+    found = new Set([...all, ...seen]).size;
+    skipped = [...all].filter((k) => !seen.has(k)).slice(0, 2000);
   }
   emit({ ev: 'pages', pages });
 
@@ -445,7 +466,7 @@ try {
     } finally { await chrome.kill(); }
   }
 
-  emit({ ev: 'done', pages: pageOut, checks, lighthouse, spelling: spell });
+  emit({ ev: 'done', pages: pageOut, checks, lighthouse, spelling: spell, found, skipped });
 } catch (e) {
   emit({ ev: 'error', message: String(e.stack || e).slice(0, 1000) });
   process.exitCode = 1;
