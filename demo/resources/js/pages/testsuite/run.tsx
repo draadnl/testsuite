@@ -77,24 +77,29 @@ export default function RunPage(props: Props) {
     );
 }
 
-/** Verwijderen met een tweede klik ter bevestiging, zonder browser-popup. */
+/** Verwijderen via een eigen dialoog (native <dialog>: focus blijft erin, Esc sluit). */
 function Verwijder({ id }: { id: number }) {
-    const [zeker, setZeker] = useState(false);
+    const ref = useRef<HTMLDialogElement>(null);
+    const [busy, setBusy] = useState(false);
 
-    return zeker ? (
-        <span className="del-confirm" role="group" aria-label="Test verwijderen">
-            <span className="small">Test en screenshots weg?</span>
-            <button type="button" className="btn btn-accent btn-sm" onClick={() => router.delete(`/tests/${id}`)}>
-                Ja, verwijder
+    return (
+        <>
+            <button type="button" className="btn btn-line btn-sm" onClick={() => ref.current?.showModal()}>
+                Verwijderen
             </button>
-            <button type="button" className="btn btn-line btn-sm" onClick={() => setZeker(false)} autoFocus>
-                Nee
-            </button>
-        </span>
-    ) : (
-        <button type="button" className="btn btn-line btn-sm" onClick={() => setZeker(true)}>
-            Verwijderen
-        </button>
+            <dialog ref={ref} className="modal" aria-labelledby={`del-${id}`} onClick={(e) => e.target === ref.current && ref.current.close()}>
+                <h2 id={`del-${id}`}>Test verwijderen?</h2>
+                <p>De test, het rapport en alle screenshots worden verwijderd. Dit kun je niet ongedaan maken.</p>
+                <div className="modal-actions">
+                    <button type="button" className="btn btn-line" onClick={() => ref.current?.close()} autoFocus>
+                        Annuleren
+                    </button>
+                    <button type="button" className="btn btn-accent" disabled={busy} onClick={() => (setBusy(true), router.delete(`/tests/${id}`, { onFinish: () => setBusy(false) }))}>
+                        {busy ? 'Bezig…' : 'Ja, verwijder'}
+                    </button>
+                </div>
+            </dialog>
+        </>
     );
 }
 

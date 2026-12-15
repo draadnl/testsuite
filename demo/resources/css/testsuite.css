@@ -57,7 +57,7 @@ nav.tabs a[aria-current="page"]{background:var(--canvas);color:var(--fg)}
 .list-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}
 .empty{padding:2rem;text-align:center;color:var(--muted)}
 .more{font-weight:700;font-size:.9rem;color:var(--fg);text-decoration:none;display:inline-flex;align-items:center;gap:.6rem}
-.more:hover .pijl{width:2.5rem}
+.more:hover .pijl{transform:translateX(.5rem)}
 
 main .wrap{padding-block:2.5rem 4rem}
 .view{display:grid;gap:2rem}
@@ -85,9 +85,10 @@ p{margin:0;max-width:65ch}
 .btn-line{background:transparent;color:inherit;border-color:currentColor}
 .btn-line:hover{background:var(--canvas);color:var(--fg);border-color:var(--canvas)}
 .btn-sm{height:2.5rem;padding:0 1.1rem;font-size:.9rem}
-.pijl{position:relative;display:inline-block;width:1.75rem;height:3px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px);transition:width .24s var(--ease)}
+/* Hover schuift de pijl (transform) i.p.v. hem breder te maken: geen verspringende layout. */
+.pijl{position:relative;display:inline-block;width:1.75rem;height:3px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px);transition:width .24s var(--ease),transform .24s var(--ease)}
 .pijl::after{content:"";position:absolute;right:0;top:50%;width:7px;height:7px;border-top:3px solid currentColor;border-right:3px solid currentColor;transform:translateY(-50%) rotate(45deg)}
-.btn:hover .pijl{width:2.5rem}
+.btn:hover .pijl{transform:translateX(.5rem)}
 
 /* surfaces */
 .doek{background:var(--hero);color:var(--on-dark);border-radius:clamp(1.25rem,.75rem + 1.2vw,2rem);padding:clamp(1.25rem,.8rem + 2vw,2.5rem)}
@@ -622,7 +623,6 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 .who{display:flex;align-items:center;gap:.75rem}
 .who-out{color:var(--on-dark-muted);font-size:.85rem}
 .who-out:hover{color:#fff}
-.del-confirm{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 /* Scoreband vooraan in de tabel, zelfde kleur als de filterknoppen */
 .bscore{display:inline-flex;align-items:center;gap:.6rem}
 .bmark{width:.6rem;height:.6rem;border-radius:2px;background:var(--c);flex:none}
@@ -638,4 +638,10 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--fg) 50%),lin
 @keyframes bpulse{50%{opacity:.3;transform:scale(.75)}}
 @keyframes bwave{40%{opacity:.6}}
 @media (prefers-reduced-motion:reduce){.bscore.busy.on .bmark,.bscore.busy.on .ctr-d{animation:none}}
-
+/* Dialoog (verwijderen) */
+.modal{margin:auto;border:0;border-radius:var(--r-media);padding:2rem;max-width:min(28rem,calc(100vw - 2rem));background:var(--canvas);color:var(--fg);box-shadow:0 24px 60px #14121040}
+.modal::backdrop{background:#141210a6}
+.modal[open]{animation:lb-in .2s var(--ease)}
+.modal h2{font-size:1.5rem;margin:0 0 .5rem}
+.modal p{margin:0 0 1.5rem;color:var(--muted)}
+.modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.75rem}
