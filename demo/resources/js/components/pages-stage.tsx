@@ -5,7 +5,7 @@ const pad = (u: string) => path(u).replace(/(.)\/$/, '$1');
 
 type Sev = 'kritiek' | 'hoog' | 'middel' | 'laag';
 type Page = { url: string; title?: string; status?: number; shot?: string };
-type F = { sev: Sev; st: string; pages: { url: string | null }[] };
+type F = { sev: Sev; st: string; title?: string; theme?: string; fix?: string | null; pages: { url: string | null; detail?: string | null }[] };
 
 const ORDER: Sev[] = ['kritiek', 'hoog', 'middel', 'laag'];
 const two = (n: number) => String(n).padStart(2, '0');
@@ -13,7 +13,7 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** Geteste pagina's: lijst links, lichtbak rechts, groot bekijken in een dialoog. */
 type Voor = { host: string; base: string; shots: Record<string, string> };
 
-export default function PagesStage({ pages, findings, shotBase, withShots, voor }: { pages: Page[]; findings: F[]; shotBase: string; withShots: boolean; voor?: Voor }) {
+export default function PagesStage({ pages, findings, shotBase, withShots, voor, names = {} }: { pages: Page[]; findings: F[]; shotBase: string; withShots: boolean; voor?: Voor; names?: Record<string, string> }) {
     const [side, setSide] = useState<'na' | 'voor'>('na');
     const [cur, setCur] = useState(0);
     const [w, setW] = useState<375 | 1440>(1440);
@@ -147,6 +147,26 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor 
                                 </button>
                             </span>
                         </div>
+                        {fs.length > 0 && (
+                            <ul className="stage-list" aria-label={`Bevindingen op ${path(page.url)}`}>
+                                {fs.map((f, i) => {
+                                    const detail = f.pages.find((p) => p.url === page.url)?.detail;
+
+                                    return (
+                                        <li key={i}>
+                                            <i className={'sev ' + f.sev} aria-hidden="true" />
+                                            <span>
+                                                <b>{f.title}</b>
+                                                <small>
+                                                    {[names[f.theme ?? ''] ?? f.theme, f.sev, detail].filter(Boolean).join(' · ')}
+                                                </small>
+                                                {f.fix && !f.fix.startsWith('http') && <small className="stage-fix">{f.fix}</small>}
+                                            </span>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
                     </div>
                 )}
             </div>

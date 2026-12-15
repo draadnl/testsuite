@@ -682,7 +682,7 @@ function Report({ run, result, themes, shotBase, previous, voor, history, earlie
                     </button>
                 </div>
             )}
-            <PagesStage pages={run.pages ?? []} findings={all} shotBase={shotBase} withShots voor={voor ? { host: host(voor.url), base: shotBase + '/voor', shots: voor.shots } : undefined} />
+            <PagesStage pages={run.pages ?? []} findings={all} names={Object.fromEntries(themes.map((t) => [t.key, t.name]))} shotBase={shotBase} withShots voor={voor ? { host: host(voor.url), base: shotBase + '/voor', shots: voor.shots } : undefined} />
         </>
     );
 }
