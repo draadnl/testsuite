@@ -392,16 +392,16 @@ details[open] .chev{transform:rotate(-135deg)}
 .fix-ext{font-weight:600;font-size:.95rem;color:var(--fg);text-underline-offset:3px}
 .fix-ext:hover{color:var(--accent-ink)}
 .fix-pages{list-style:none;margin:0;padding:0;display:grid}
-.fix-pages li{display:grid;grid-template-columns:1.4rem minmax(9rem,15rem) minmax(0,1fr);gap:.3rem 1.25rem;padding:.55rem 0;border-top:1px solid var(--line);align-items:baseline}
-.fix-pages li:first-child{border-top:0;padding-top:.15rem}
-@media (max-width:40rem){.fix-pages li{grid-template-columns:1.4rem minmax(0,1fr)}.fix-what{grid-column:2}}
+.fix-pages > li{display:grid;grid-template-columns:1.4rem minmax(9rem,15rem) minmax(0,1fr);gap:.3rem 1.25rem;padding:.55rem 0;border-top:1px solid var(--line);align-items:baseline}
+.fix-pages > li:first-child{border-top:0;padding-top:.15rem}
+@media (max-width:40rem){.fix-pages > li{grid-template-columns:1.4rem minmax(0,1fr)}.fix-what{grid-column:2}}
 .fix-where-h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:.25rem 1rem}
 .fix-where-h .linkbtn{font-size:.8rem}
 .fix-tick{display:grid;place-items:center;align-self:start;padding-top:.1rem;cursor:pointer}
 .fix-tick input{width:1.05rem;height:1.05rem;margin:0;accent-color:var(--ok);cursor:pointer}
 .fix-what{display:grid;gap:.35rem;min-width:0}
-.fix-pages li.is-done .fix-path{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--ok);text-decoration-thickness:2px}
-.fix-pages li.is-done .fix-what{opacity:.55}
+.fix-pages > li.is-done .fix-path{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--ok);text-decoration-thickness:2px}
+.fix-pages > li.is-done .fix-what{opacity:.55}
 .fix-notfixed{font-size:.8rem;font-weight:600;color:var(--accent-ink)}
 .f-done{color:var(--ok);font-weight:600}
 .f-notfixed{color:var(--accent-ink);font-weight:600}
