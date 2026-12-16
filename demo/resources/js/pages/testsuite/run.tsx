@@ -34,6 +34,7 @@ type Finding = {
     title: string;
     sev: Sev;
     fix: string | null;
+    uitleg?: string;
     st: St;
     site?: boolean; // check voor de hele site (https, headers, links)
     pages: { url: string | null; detail: string | null; vink?: Vink }[];
@@ -2439,6 +2440,17 @@ function FixPanel({ f, runId }: { f: Finding; runId: number }) {
                         </a>
                     ) : (
                         <p>{f.fix}</p>
+                    )}
+                    {f.uitleg && (
+                        <a
+                            className="fix-ext"
+                            href={f.uitleg}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            Meer uitleg bij Deque (axe, Engels){" "}
+                            <span aria-hidden="true">↗</span>
+                        </a>
                     )}
                 </div>
             )}

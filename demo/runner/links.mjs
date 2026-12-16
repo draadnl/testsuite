@@ -23,20 +23,30 @@ export async function checkLink(url, ua = 'DraadTestsuite') {
   return { status: 0, hops, final: u, error: `meer dan ${MAX_HOPS} doorverwijzingen` };
 }
 
-// Alle links tegelijk, n per keer.
-export async function checkLinks(urls, ua, n = 5) {
+// Alle links tegelijk, n per keer. Gaf een link geen antwoord (vaak: server even te druk),
+// dan nog één keer, rustig na elkaar.
+export async function checkLinks(urls, ua, n = 5, pauze = 1000) {
   const out = new Map(), queue = [...urls];
   await Promise.all(Array.from({ length: n }, async () => { while (queue.length) { const u = queue.shift(); out.set(u, await checkLink(u, ua)); } }));
+  for (const [u, r] of out) {
+    if (r.status !== 0 || r.error?.startsWith('meer dan')) continue;
+    await new Promise((ok) => setTimeout(ok, pauze));
+    out.set(u, await checkLink(u, ua));
+  }
   return out;
 }
 
 // Regels voor het rapport. linkPages: Map link -> Set pagina's waar hij op staat.
+// broken = echt stuk (foutcode of doorverwijs-lus); geenAntwoord = ook na een tweede poging niets terug, niet zeker stuk.
 export function linkReport(results, linkPages) {
-  const where = (l) => { const p = [...linkPages.get(l)]; return `staat op ${p.length} pagina${p.length === 1 ? '' : "'s"}: ${p.slice(0, 3).join(', ')}${p.length > 3 ? ', …' : ''}`; };
-  const broken = [], redirected = [];
+  const kort = (u) => { try { const x = new URL(u); return x.pathname + x.search; } catch { return u; } };
+  const where = (l) => { const p = [...linkPages.get(l)]; return `op ${p.slice(0, 3).join(', ')}${p.length > 3 ? ` en nog ${p.length - 3}` : ''}`; };
+  const broken = [], redirected = [], geenAntwoord = [];
   for (const [l, r] of results) {
-    if (r.status === 0 || r.status >= 400) broken.push(`${r.status || 'geen antwoord'}${r.error ? ` (${r.error})` : ''} ${l} — ${where(l)}`);
-    else if (r.hops.length) redirected.push(`${r.hops.join(' → ')} → ${r.status} ${l} → ${r.final} — ${where(l)}`);
+    if (r.status === 0 && r.error?.startsWith('meer dan')) broken.push(`Doorverwijs-lus · ${kort(l)} · ${where(l)}`);
+    else if (r.status === 0) geenAntwoord.push(`${kort(l)} · ${where(l)}`);
+    else if (r.status >= 400) broken.push(`${r.status === 404 ? '404 bestaat niet' : r.status >= 500 ? r.status + ' serverfout' : r.status} · ${kort(l)} · ${where(l)}`);
+    else if (r.hops.length) redirected.push(`${r.hops.join(' → ')} · ${kort(l)} → ${kort(r.final)} · ${where(l)}`);
   }
-  return { broken, redirected };
+  return { broken, redirected, geenAntwoord };
 }

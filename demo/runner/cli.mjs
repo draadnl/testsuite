@@ -548,9 +548,10 @@ try {
   // Interne links: elke unieke link één keer, als één check voor de hele site.
   // ponytail: max 1000 links, 5 tegelijk; externe links, ankers en zachte 404's nog niet.
   if (want('werking') && linkPages.size) {
-    const { broken, redirected } = linkReport(await checkLinks([...linkPages.keys()].slice(0, 1000), UA), linkPages);
+    const { broken, redirected, geenAntwoord } = linkReport(await checkLinks([...linkPages.keys()].slice(0, 1000), UA), linkPages);
     const n = Math.min(linkPages.size, 1000);
     add('werking', 'links', 'Interne links werken', 'hoog', !broken.length, start.href, broken.length ? `${broken.length} van ${n} links stuk:\n` + broken.slice(0, 50).join('\n') : `${n} links gecontroleerd`, 'Pas de links aan of zet een doorverwijzing op de oude adressen.');
+    add('werking', 'links-antwoord', 'Alle links geven antwoord', 'laag', !geenAntwoord.length, start.href, geenAntwoord.length ? `${geenAntwoord.length} links gaven twee keer geen antwoord (time-out):\n` + geenAntwoord.slice(0, 50).join('\n') : null, 'Open deze links zelf. Werken ze, dan was de server tijdens de test te druk of weerde hij de testsuite; dan is er niets aan de hand.');
     add('werking', 'links-redirect', 'Links wijzen direct naar het juiste adres', 'laag', !redirected.length, start.href, redirected.length ? `${redirected.length} links gaan via een doorverwijzing:\n` + redirected.slice(0, 50).join('\n') : null, 'Laat de link direct naar het eindadres wijzen, dan is er geen omweg (sneller, en Google volgt lange ketens niet).');
   }
 

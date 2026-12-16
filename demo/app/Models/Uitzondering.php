@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Checks;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as Lijst;
 use Illuminate\Database\Eloquent\Model;
@@ -49,6 +50,16 @@ class Uitzondering extends Model
     /** Bevindingen zonder uitgezonderde pagina's; een bevinding zonder pagina's valt weg. */
     public static function filterFindings(array $findings, Lijst $u): array
     {
+        // Ook oude tests: de titel zegt wat er mis is, niet hoe het hoort.
+        $findings = array_map(function ($f) {
+            $f['title'] = Checks::PROBLEEM[$f['id']] ?? $f['title'];
+            $axe = Checks::AXE_FIX[substr($f['id'], 4)] ?? null;
+            if (str_starts_with($f['id'], 'axe-') && $axe && str_starts_with((string) $f['fix'], 'http')) {
+                [$f['uitleg'], $f['fix']] = [$f['fix'], $axe];
+            }
+
+            return $f;
+        }, $findings);
         if ($u->isEmpty()) {
             return $findings;
         }

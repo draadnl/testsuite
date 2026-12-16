@@ -16,7 +16,7 @@ test('linkcheck: goed, stuk, keten, lus, geen HEAD, geen antwoord', async () => 
   }).listen(0);
   const base = `http://127.0.0.1:${srv.address().port}`;
   const urls = ['/ok', '/weg', '/a', '/loop', '/nohead'].map((p) => base + p).concat('http://127.0.0.1:1/dicht');
-  const r = await checkLinks(urls);
+  const r = await checkLinks(urls, 'test', 5, 0);
   srv.close();
 
   assert.equal(r.get(base + '/ok').status, 200);
@@ -28,8 +28,10 @@ test('linkcheck: goed, stuk, keten, lus, geen HEAD, geen antwoord', async () => 
   assert.equal(r.get('http://127.0.0.1:1/dicht').status, 0);
 
   const pagesOf = new Map(urls.map((u) => [u, new Set(['/home', '/over'])]));
-  const { broken, redirected } = linkReport(r, pagesOf);
-  assert.equal(broken.length, 3); // /weg, /loop, /dicht
+  const { broken, redirected, geenAntwoord } = linkReport(r, pagesOf);
+  assert.equal(broken.length, 2); // /weg, /loop
+  assert.equal(geenAntwoord.length, 1); // /dicht: niet zeker stuk
   assert.equal(redirected.length, 1); // /a
-  assert.match(broken.join('\n'), /404 .*\/weg — staat op 2 pagina's: \/home, \/over/);
+  assert.match(broken.join('\n'), /404 bestaat niet · \/weg · op \/home, \/over/);
+  assert.match(broken.join('\n'), /Doorverwijs-lus · \/loop/);
 });
