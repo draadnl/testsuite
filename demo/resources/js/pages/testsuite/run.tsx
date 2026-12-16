@@ -57,7 +57,7 @@ type Run = {
     design_url: string | null;
     type: string;
     themes: string[];
-    status: "wachtrij" | "bezig" | "klaar" | "mislukt";
+    status: "wachtrij" | "bezig" | "klaar" | "mislukt" | "gestopt";
     phase: string | null;
     pages:
         { url: string; state?: string; title?: string; shot?: string; browsers?: string[]; design?: string; ontwerp?: number | false }[] | null;
@@ -139,7 +139,7 @@ export default function RunPage(props: Props) {
         <section className="view">
             <Head title={host(run.url)} />
             {running && <Busy {...props} />}
-            {run.status === "mislukt" && (
+            {(run.status === "mislukt" || run.status === "gestopt") && (
                 <div className="doek" style={{ display: "grid", gap: "1rem" }}>
                     <span
                         className="kicker"
@@ -148,17 +148,13 @@ export default function RunPage(props: Props) {
                         {TYPE[run.type]} · {host(run.url)}
                     </span>
                     <h2>
-                        De test is <em className="r">mislukt.</em>
+                        De test is <em className="r">{run.status === "gestopt" ? "gestopt." : "mislukt."}</em>
                     </h2>
-                    <pre
-                        style={{
-                            whiteSpace: "pre-wrap",
-                            fontSize: ".85rem",
-                            margin: 0,
-                        }}
-                    >
-                        {run.error}
-                    </pre>
+                    {run.status === "gestopt" ? (
+                        <p style={{ color: "var(--on-dark-muted)" }}>{run.error} Start hem opnieuw, of pas eerst de instellingen aan.</p>
+                    ) : (
+                        <pre style={{ whiteSpace: "pre-wrap", fontSize: ".85rem", margin: 0 }}>{run.error}</pre>
+                    )}
                     <div>
                         <button
                             type="button"
@@ -169,7 +165,10 @@ export default function RunPage(props: Props) {
                         >
                             Opnieuw uitvoeren <Pijl />
                         </button>{" "}
-                        <Verwijder id={run.id} />
+                        <Link className="btn btn-line" href={`/?van=${run.id}`}>
+                            Instellingen aanpassen
+                        </Link>{" "}
+                        <Verwijder id={run.id} className="btn btn-line" />
                     </div>
                 </div>
             )}
@@ -177,6 +176,41 @@ export default function RunPage(props: Props) {
                 <Report {...props} result={run.result} />
             )}
         </section>
+    );
+}
+
+/** Test afbreken, na bevestiging. De runner stopt binnen een paar seconden; daarna kun je hem aangepast opnieuw starten. */
+function Stoppen({ id, queued }: { id: number; queued: boolean }) {
+    const ref = useRef<HTMLDialogElement>(null);
+    const [busy, setBusy] = useState(false);
+
+    return (
+        <>
+            <button type="button" className="rh-stop" onClick={() => ref.current?.showModal()}>
+                Test stoppen
+            </button>
+            <dialog ref={ref} className="modal" aria-labelledby={`stop-${id}`} onClick={(e) => e.target === ref.current && ref.current.close()}>
+                <h2 id={`stop-${id}`}>Test stoppen?</h2>
+                <p>
+                    {queued
+                        ? "De test is nog niet begonnen en gaat niet meer van start."
+                        : "Wat al gemeten is, gaat verloren. Je kunt daarna dezelfde test opnieuw starten, of de instellingen aanpassen."}
+                </p>
+                <div className="modal-actions">
+                    <button type="button" className="btn btn-line" onClick={() => ref.current?.close()} autoFocus>
+                        Doorgaan met de test
+                    </button>
+                    <button
+                        type="button"
+                        className="btn btn-accent"
+                        disabled={busy}
+                        onClick={() => (setBusy(true), router.post(`/tests/${id}/stop`, {}, { onFinish: () => (setBusy(false), ref.current?.close()) }))}
+                    >
+                        {busy ? "Bezig…" : "Ja, stop de test"}
+                    </button>
+                </div>
+            </dialog>
+        </>
     );
 }
 
@@ -251,19 +285,22 @@ function Busy({ run, themes }: Props) {
     const STEPS = [
         { k: "prep", n: "Voorbereiden", w: 2, on: true, ph: ["kiezen", "site"] },
         { k: "chrome", n: "Chrome", w: 3 * Math.max(N, 1), on: true, ph: ["meten"] },
-        { k: "br", n: "Firefox en Safari", w: 3 * Math.max(N, 1), on: withBr, ph: ["browsers"] },
+        // Firefox en Safari: korte controle per pagina, elk ongeveer half zo lang als Chrome.
+        { k: "ff", n: "Firefox", w: 1.5 * Math.max(N, 1), on: withBr, ph: ["browsers:Firefox", "browsers"] },
+        { k: "wk", n: "Safari", w: 1.5 * Math.max(N, 1), on: withBr, ph: ["browsers:Safari"] },
         { k: "ontwerp", n: "Ontwerp", w: 2 * Math.min(Math.max(N, 1), 12), on: withDesign, ph: ["ontwerp"] },
         { k: "lh", n: "Lighthouse", w: 8, on: withLh, ph: ["lighthouse"] },
         { k: "rapport", n: "Rapport", w: 1, on: true, ph: ["score"] },
     ];
     const steps = STEPS.filter((s) => s.on);
     const skipped = STEPS.filter((s) => !s.on).map((s) => s.n);
-    const cur = queued ? -1 : steps.findIndex((s) => s.ph.includes(phase));
+    const phKey = phase === "browsers" && brName ? `browsers:${brName}` : phase;
+    const cur = queued ? -1 : steps.findIndex((s) => s.ph.includes(phKey));
     // Hoe ver de huidige stap is, van 0 tot 1.
     const within =
         phase === "site" ? 0.5
         : phase === "meten" ? chromeDone / Math.max(N, 1)
-        : phase === "browsers" && brName ? ((brName === "Safari" ? N : 0) + brRow) / Math.max(2 * N, 1)
+        : phase === "browsers" && brName ? brRow / Math.max(N, 1)
         : phase === "ontwerp" && dOf ? (dAt - 1) / dOf
         : 0;
     const total = steps.reduce((a, s) => a + s.w, 0);
@@ -285,9 +322,8 @@ function Busy({ run, themes }: Props) {
         const row = (n: number, at: number): Cell => (n < at ? "d" : n === at ? "b" : "");
         const c: Cell[] = [after("chrome") ? "d" : now("chrome") ? (p.state === "klaar" ? "d" : p.state === "bezig" ? "b" : "") : ""];
         if (withBr) {
-            const br = now("br") && brName;
-            c.push(after("br") ? "d" : br ? (brName === "Safari" ? "d" : row(i, brRow)) : "");
-            c.push(after("br") ? "d" : br && brName === "Safari" ? row(i, brRow) : "");
+            c.push(after("ff") ? "d" : now("ff") && brName ? row(i, brRow) : "");
+            c.push(after("wk") ? "d" : now("wk") && brName ? row(i, brRow) : "");
         }
         if (withDesign) c.push(p.ontwerp === false ? "na" : after("ontwerp") ? "d" : now("ontwerp") && typeof p.ontwerp === "number" ? row(p.ontwerp, dAt - 1) : "");
         return c;
@@ -383,8 +419,10 @@ function Busy({ run, themes }: Props) {
                     })}
                 </div>
                 <div className="rh-foot small">
-                    <span>Je kunt dit scherm sluiten. Het rapport verschijnt hier vanzelf.</span>
-                    <span>{skipped.length ? `Overgeslagen: ${skipped.join(", ")}` : "Alle stappen gekozen"}</span>
+                    <span>
+                        Je kunt dit scherm sluiten. Het rapport verschijnt hier vanzelf. {skipped.length ? `Overgeslagen: ${skipped.join(", ")}.` : ""}
+                    </span>
+                    <Stoppen id={run.id} queued={queued} />
                 </div>
             </div>
 

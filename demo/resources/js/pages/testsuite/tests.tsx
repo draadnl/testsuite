@@ -39,6 +39,7 @@ const STATUS = [
     { k: 'klaar', n: 'Klaar' },
     { k: 'loopt', n: 'Loopt' },
     { k: 'mislukt', n: 'Mislukt' },
+    { k: 'gestopt', n: 'Gestopt' },
 ] as const;
 type SortKey = 'datum' | 'score' | 'site' | 'duur';
 

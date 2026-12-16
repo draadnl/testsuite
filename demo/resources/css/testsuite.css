@@ -171,6 +171,9 @@ legend{padding:0;margin-bottom:.75rem}
 .rh-step .lbl small{display:block;font-weight:400;font-size:.74rem;color:var(--on-dark-muted)}
 @media (max-width:48rem){.rh-step{min-width:1.5rem}.rh-step:not(.busy) .lbl{visibility:hidden}.rh-step.busy{min-width:7rem}}
 .rh-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem 1.5rem;color:var(--on-dark-muted);border-top:1px solid var(--on-dark-line);padding-top:1rem}
+.rh-stop{flex:none;background:none;border:1.5px solid var(--on-dark-line);color:var(--on-dark);border-radius:999px;padding:.4rem .95rem;font:600 .85rem var(--sans);cursor:pointer;transition:background .2s var(--ease),border-color .2s var(--ease)}
+.rh-stop:hover{background:var(--accent);border-color:var(--accent)}
+.rh-foot{align-items:center}
 .rh-below{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:1.25rem;align-items:start}
 @media (max-width:52rem){.rh-below{grid-template-columns:1fr}}
 .rh-card{display:grid;gap:.75rem;min-width:0}

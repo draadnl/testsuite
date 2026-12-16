@@ -39,3 +39,16 @@ it('toont screenshots alleen aan wie is ingelogd', function () {
     $this->actingAs(User::factory()->create())->get("/tests/{$run->id}/shots/p0-1440.jpg")->assertOk();
     $this->get("/tests/{$run->id}/shots/..%2F..%2F.env")->assertNotFound();
 });
+
+it('stopt een test, en een gestopte test start niet meer', function () {
+    $this->actingAs(User::factory()->create(['name' => 'Freek']));
+    $run = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'wachtrij']);
+
+    $this->post("/tests/{$run->id}/stop")->assertRedirect();
+    expect($run->fresh()->status)->toBe('gestopt')->and($run->fresh()->error)->toBe('Gestopt door Freek.');
+
+    (new RunTest($run->fresh()))->handle(); // de job pakt hem toch op: moet direct stoppen
+    expect($run->fresh()->status)->toBe('gestopt');
+
+    $this->post("/tests/{$run->id}/stop")->assertStatus(409);
+});

@@ -18,11 +18,26 @@ const EST: Record<string, string> = {
     voorna: 'Klaar in ongeveer 10 minuten.',
 };
 
-export default function Start({ themes, recent }: { themes: Theme[]; recent: Recent[] }) {
+type Copy = { url: string; voor_url: string | null; design_url: string | null; type: string; themes: string[]; noindex: boolean; extra: string[] | null } | null;
+
+export default function Start({ themes, recent, copy }: { themes: Theme[]; recent: Recent[]; copy?: Copy }) {
     const NOINDEX = ['google', 'ai']; // vallen weg bij "hoort niet vindbaar te zijn"
     const allKeys = themes.filter((t) => t.available).map((t) => t.key);
-    const form = useForm({ url: 'https://', url2: 'https://', type: 'steekproef', themes: allKeys, noindex: false, extra: '', design_url: '' });
-    const [withDesign, setWithDesign] = useState(false);
+    // Vanuit een gestopte of mislukte test: zelfde instellingen, om aan te passen. Bij voor en na is url het na-adres.
+    const form = useForm(
+        copy
+            ? {
+                  url: copy.type === 'voorna' ? copy.voor_url ?? 'https://' : copy.url,
+                  url2: copy.type === 'voorna' ? copy.url : 'https://',
+                  type: copy.type,
+                  themes: copy.themes.filter((k) => allKeys.includes(k)),
+                  noindex: copy.noindex,
+                  extra: (copy.extra ?? []).join(', '),
+                  design_url: copy.design_url ?? '',
+              }
+            : { url: 'https://', url2: 'https://', type: 'steekproef', themes: allKeys, noindex: false, extra: '', design_url: '' },
+    );
+    const [withDesign, setWithDesign] = useState(!!copy?.design_url);
     const openKeys = form.data.noindex ? allKeys.filter((k) => !NOINDEX.includes(k)) : allKeys;
     const sel = form.data.themes;
     const all = openKeys.every((k) => sel.includes(k));

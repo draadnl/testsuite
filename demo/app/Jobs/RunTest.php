@@ -34,6 +34,9 @@ class RunTest implements ShouldQueue
     public function handle(): void
     {
         $run = $this->run;
+        if ($this->stopped()) {
+            return; // gestopt terwijl hij in de rij stond
+        }
         $run->update(['status' => 'bezig', 'phase' => 'kiezen']);
         $input = [
             'type' => $run->type,
@@ -51,10 +54,16 @@ class RunTest implements ShouldQueue
         if ($run->type === 'voorna') {
             // Eerst een steekproef op het voor-adres, dan precies dezelfde paden op het na-adres.
             $voor = $this->runner([...$input, 'url' => $run->voor_url, 'type' => 'steekproef', 'design' => null, 'outDir' => $input['outDir'].'/voor']);
+            if (! $voor) {
+                return;
+            }
             $paths = array_map(fn ($p) => (parse_url($p['url'], PHP_URL_PATH) ?: '/').(($q = parse_url($p['url'], PHP_URL_QUERY)) ? "?$q" : ''), $voor['pages']);
             $input = [...$input, 'type' => 'pagina', 'extra' => $paths];
         }
         $done = $this->runner([...$input, 'url' => $run->url]);
+        if (! $done || $this->stopped()) {
+            return;
+        }
 
         $score = Score::calculate(Uitzondering::filterChecks($done['checks'], Uitzondering::voor($run->url)), $run->themes, $run->noindex);
         $run->update([
@@ -74,8 +83,14 @@ class RunTest implements ShouldQueue
         $voor && $run->rescore(); // rekent ook de voor-score uit
     }
 
-    /** Draait runner/cli.mjs en geeft het done-event terug; tussendoor voortgang naar de run. */
-    private function runner(array $input): array
+    /** Op "Test stoppen" geklikt? De knop zet alleen de status; de job kijkt hier. */
+    private function stopped(): bool
+    {
+        return Run::whereKey($this->run->id)->value('status') === 'gestopt';
+    }
+
+    /** Draait runner/cli.mjs en geeft het done-event terug (null als de test is gestopt); tussendoor voortgang naar de run. */
+    private function runner(array $input): ?array
     {
         $run = $this->run;
         $buffer = '';
@@ -99,10 +114,10 @@ class RunTest implements ShouldQueue
             };
         };
 
-        $result = Process::timeout($this->timeout - 20)
+        $process = Process::timeout($this->timeout - 20)
             ->path(base_path('runner'))
             ->input(json_encode($input))
-            ->run([config('testsuite.node'), 'cli.mjs'], function (string $type, string $out) use (&$buffer, $handle) {
+            ->start([config('testsuite.node'), 'cli.mjs'], function (string $type, string $out) use (&$buffer, $handle) {
                 if ($type !== 'out') {
                     return;
                 }
@@ -115,6 +130,18 @@ class RunTest implements ShouldQueue
                     }
                 }
             });
+        // Elke twee seconden kijken of iemand op stoppen klikte. running() leest ook de uitvoer in.
+        $tick = 0;
+        while ($process->running()) {
+            if (++$tick % 8 === 0 && $this->stopped()) {
+                $process->stop(5); // SIGTERM; Playwright sluit zijn browsers dan zelf af
+
+                return null;
+            }
+            $process->ensureNotTimedOut();
+            usleep(250_000);
+        }
+        $result = $process->wait();
 
         if (! $done) {
             throw new \RuntimeException($error ?? trim($result->errorOutput()) ?: 'De runner stopte zonder resultaat.');
@@ -125,6 +152,9 @@ class RunTest implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
+        if ($this->stopped()) {
+            return;
+        }
         // Time-out in gewone taal; andere fouten zoals ze zijn (handig om te debuggen).
         $msg = $e instanceof \Illuminate\Process\Exceptions\ProcessTimedOutException || $e instanceof \Illuminate\Queue\TimeoutExceededException
             ? 'De test duurde langer dan '.round($this->timeout / 60).' minuten en is afgebroken. Probeer het opnieuw, of kies minder thema\'s.'

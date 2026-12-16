@@ -14,9 +14,13 @@ use Inertia\Inertia;
 
 class RunController extends Controller
 {
-    public function create()
+    public function create(Request $request)
     {
+        // ?van=12: het formulier begint met de instellingen van test 12 (aanpassen en opnieuw).
+        $van = $request->integer('van') ? Run::find($request->integer('van')) : null;
+
         return Inertia::render('testsuite/start', [
+            'copy' => $van?->only(['url', 'voor_url', 'design_url', 'type', 'themes', 'noindex', 'extra']),
             'themes' => self::themeList(),
             'recent' => Run::latest('id')->limit(4)->get(['id', 'url', 'type', 'themes', 'status', 'score', 'created_at']),
         ]);
@@ -90,6 +94,15 @@ class RunController extends Controller
         RunTest::dispatch($new);
 
         return to_route('runs.show', $new);
+    }
+
+    /** Lopende of wachtende test afbreken. De job ziet de status en stopt de runner binnen een paar seconden. */
+    public function stop(Request $request, Run $run)
+    {
+        abort_unless(in_array($run->status, ['wachtrij', 'bezig']), 409, 'Deze test loopt niet meer.');
+        $run->update(['status' => 'gestopt', 'phase' => null, 'error' => 'Gestopt door '.($request->user()->name ?? 'iemand').'.', 'finished_at' => now()]);
+
+        return back();
     }
 
     /** Test met screenshots weg. Niet terwijl hij draait: de runner schrijft dan nog in de map. */
