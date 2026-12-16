@@ -585,6 +585,7 @@ function Report({
     const [st, setSt] = useState<St | "">("");
     const [sev, setSev] = useState<Sev[]>([]);
     const [claude, setClaude] = useState(false);
+    const [again, setAgain] = useState(false);
     // Uitzonderingen per bevinding gebundeld (één uitzondering op 3 pagina's = 3 rijen).
     // Links naar "Uitgezonderd" klappen de lijst eerst open.
     const openEx = () =>
@@ -767,8 +768,12 @@ function Report({
                             Klant-pdf
                         </a>
                     </span>
-                    <button className="btn btn-accent btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
-                        Loop door met Claude <Pijl />
+                    <button className="btn btn-line btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
+                        Loop door met Claude
+                    </button>
+                    {/* Hertest: zelfde adres, soort test, thema's en ontwerp. Het nieuwe rapport vergelijkt vanzelf met dit. */}
+                    <button className="btn btn-accent btn-sm" type="button" disabled={again} onClick={() => (setAgain(true), router.post(`/tests/${run.id}/opnieuw`, {}, { onFinish: () => setAgain(false) }))}>
+                        {again ? "Bezig…" : "Hertest"} <Pijl />
                     </button>
                 </div>
                 <div className="rp-foot">
@@ -799,7 +804,12 @@ function Report({
                             </div>
                         )}
                     </dl>
-                    <Verwijder id={run.id} className="rh-del" />
+                    <span className="rp-links">
+                        <Link className="rh-del" href={`/?van=${run.id}`}>
+                            Hertest met andere instellingen
+                        </Link>
+                        <Verwijder id={run.id} className="rh-del" />
+                    </span>
                 </div>
             </div>
 
@@ -1810,28 +1820,7 @@ function FRow({
                     <div className="f-acts">
                         <details>
                             <summary>Zo los je het op</summary>
-                            {f.fix &&
-                                (f.fix.startsWith("http") ? (
-                                    <p>
-                                        <a
-                                            href={f.fix}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                        >
-                                            Uitleg en oplossing bij Deque (axe)
-                                        </a>
-                                    </p>
-                                ) : (
-                                    <p>{f.fix}</p>
-                                ))}
-                            <ul className="where">
-                                {f.pages.map((p, i) => (
-                                    <li key={i}>
-                                        {path(p.url)}
-                                        {p.detail && <code>{p.detail}</code>}
-                                    </li>
-                                ))}
-                            </ul>
+                            <FixPanel f={f} />
                         </details>
                         {!ex && (
                             <button
@@ -1923,6 +1912,95 @@ function FRow({
             </div>
         </div>
     );
+}
+
+/** Uitklapblok bij een bevinding: eerst wat je doet, dan per pagina wat de suite zag. */
+function FixPanel({ f }: { f: Finding }) {
+    const [all, setAll] = useState(false);
+    const MAX = 6;
+    const shown = all ? f.pages : f.pages.slice(0, MAX);
+    return (
+        <div className="fix">
+            {f.fix && (
+                <div className="fix-how">
+                    <span className="fix-lbl">Oplossing</span>
+                    {f.fix.startsWith("http") ? (
+                        <a className="fix-ext" href={f.fix} target="_blank" rel="noreferrer">
+                            Uitleg en oplossing bij Deque (axe) <span aria-hidden="true">↗</span>
+                        </a>
+                    ) : (
+                        <p>{f.fix}</p>
+                    )}
+                </div>
+            )}
+            <div className="fix-where">
+                <span className="fix-lbl">
+                    {f.site ? "Op de hele site" : f.pages.length === 1 ? "Op deze pagina" : `Op deze ${f.pages.length} pagina's`}
+                </span>
+                <ul className="fix-pages">
+                    {shown.map((p, i) => (
+                        <li key={i}>
+                            {p.url ? (
+                                <a className="fix-path" href={p.url} target="_blank" rel="noreferrer" title={p.url}>
+                                    {path(p.url)}
+                                </a>
+                            ) : (
+                                <span className="fix-path">Hele site</span>
+                            )}
+                            {p.detail && <Detail text={p.detail} />}
+                        </li>
+                    ))}
+                </ul>
+                {f.pages.length > MAX && (
+                    <button type="button" className="linkbtn fix-more" onClick={() => setAll(!all)}>
+                        {all ? "Minder tonen" : `Toon alle ${f.pages.length} pagina's`}
+                    </button>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Wat de suite zag. '6 ontbreken: "a", "b"' wordt een telling met losse labels, meerdere regels een lijst, de rest gewone tekst. */
+function Detail({ text }: { text: string }) {
+    // Ontwerp tegen site per schermbreedte: "375: ontwerp 500, site 700".
+    const cmp = text.split("\n").map((l) => l.match(/^(\d+): ontwerp (.+), site (.+)$/));
+    if (cmp.every(Boolean))
+        return (
+            <div className="fix-detail fix-cmp">
+                {cmp.map((c) => (
+                    <span key={c![1]}>
+                        <i>{c![1]} px</i> <span>Ontwerp <b>{c![2]}</b></span> <span>Site <b>{c![3]}</b></span>
+                    </span>
+                ))}
+            </div>
+        );
+    const m = text.match(/^([^"\n]*?):\s*(".*")\s*$/s);
+    const items = m ? [...m[2].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : [];
+    const more = m ? Number(m[1].match(/^\d+/)?.[0] ?? 0) - items.length : 0; // de runner noemt er maximaal vijf
+    if (m && items.length)
+        return (
+            <div className="fix-detail">
+                <span className="fix-count">{m[1]}</span>
+                <span className="fix-chips">
+                    {items.map((t, i) => (
+                        <span key={i} className="fix-chip">
+                            {t}
+                        </span>
+                    ))}
+                    {more > 0 && <span className="fix-chip more">+ nog {more}</span>}
+                </span>
+            </div>
+        );
+    if (text.includes("\n"))
+        return (
+            <ul className="fix-detail fix-lines">
+                {text.split("\n").filter(Boolean).map((l, i) => (
+                    <li key={i}>{l}</li>
+                ))}
+            </ul>
+        );
+    return <span className="fix-detail">{text}</span>;
 }
 
 // Mogelijke spelfouten: telt niet mee, wel om op te lossen. "Klopt" zet het woord op de woordenlijst van de site.
