@@ -41,13 +41,25 @@ class Score
             $scores[$theme] = $total ? (int) round(100 * $passed / $total) : null;
         }
 
+        // Checks die /checks als "Eén keer per site" noemt: in het overzicht "hele site" in plaats van de homepage.
+        $siteWide = [];
+        foreach (Checks::LIST as $theme => $list) {
+            foreach ($list as $c) {
+                if ($c[3] === 'site') {
+                    foreach ($c[0] as $id) {
+                        $siteWide["$theme|$id"] = true;
+                    }
+                }
+            }
+        }
+
         $findings = [];
         foreach ($checks as $c) {
             if ($c['pass']) {
                 continue;
             }
             $key = $c['theme'].'|'.$c['id'].'|'.$c['title'];
-            $findings[$key] ??= ['theme' => $c['theme'], 'id' => $c['id'], 'title' => $c['title'], 'sev' => $c['sev'], 'fix' => $c['fix'], 'pages' => []];
+            $findings[$key] ??= ['theme' => $c['theme'], 'id' => $c['id'], 'title' => $c['title'], 'sev' => $c['sev'], 'fix' => $c['fix'], 'site' => isset($siteWide[$c['theme'].'|'.$c['id']]), 'pages' => []];
             $findings[$key]['pages'][] = ['url' => $c['where'], 'detail' => $c['detail']];
         }
         $findings = array_values($findings);

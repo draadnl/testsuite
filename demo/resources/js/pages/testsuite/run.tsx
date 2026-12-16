@@ -34,6 +34,7 @@ type Finding = {
     sev: Sev;
     fix: string | null;
     st: St;
+    site?: boolean; // check voor de hele site (https, headers, links)
     pages: { url: string | null; detail: string | null }[];
 };
 type Result = {
@@ -1747,9 +1748,15 @@ function FRow({
     onExcluded: () => void;
 }) {
     const paths = f.pages.map((p) => path(p.url));
-    const where =
-        f.pages.length > 3 ? `${f.pages.length} pagina's` : paths.join(", ");
+    const where = f.site
+        ? "hele site"
+        : f.pages.length > 3
+          ? `${f.pages.length} pagina's`
+          : paths.join(", ");
     const first = f.pages.find((p) => p.detail)?.detail;
+    // Lijst in de uitleg (bijv. kapotte links): de eerste regels meteen tonen, niet pas na een klik.
+    const list =
+        f.pages.length === 1 && first?.includes("\n") ? first.split("\n") : null;
     const [ex, setEx] = useState(false);
     const [scope, setScope] = useState<"hier" | "alles">("hier");
     const [reden, setReden] = useState("");
@@ -1761,7 +1768,7 @@ function FRow({
                 theme: f.theme,
                 check_id: f.id,
                 title: f.title,
-                paths: scope === "alles" ? [] : paths,
+                paths: scope === "alles" || f.site ? [] : paths,
                 reden,
             },
             {
@@ -1783,6 +1790,13 @@ function FRow({
                         ? ` · ${first.split("\n")[0].slice(0, 90)}`
                         : ""}
                 </span>
+                {list && (
+                    <code className="f-list">
+                        {list.slice(1, 6).join("\n")}
+                        {list.length > 6 &&
+                            `\n… en nog ${list.length - 6}, zie "Zo los je het op"`}
+                    </code>
+                )}
                 {f.st !== "opgelost" && (
                     <div className="f-acts">
                         <details>
@@ -1834,6 +1848,7 @@ function FRow({
                             Telt dan niet meer mee in de score en staat niet
                             meer in de werklijst, ook niet bij volgende tests.
                         </span>
+                        {!f.site && (
                         <div
                             className="f-ex-scope"
                             role="radiogroup"
@@ -1862,6 +1877,7 @@ function FRow({
                                 <span>Op alle pagina's van {site}</span>
                             </label>
                         </div>
+                        )}
                         <input
                             type="text"
                             maxLength={300}

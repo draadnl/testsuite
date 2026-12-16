@@ -29,7 +29,8 @@ class Checks
             [['load'], 'Pagina laadt', 'kritiek', 'pagina', 'De pagina opent binnen de time-out.', 'draad'],
             [['status'], 'Pagina geeft status 200', 'kritiek', 'pagina', 'Geen 404, 500 of andere foutcode.', 'draad'],
             [['requests'], 'Alle bestanden laden', 'hoog', 'pagina', 'Afbeeldingen, scripts en stylesheets geven geen fout.', 'draad'],
-            [['links'], 'Interne links werken', 'hoog', 'pagina', 'Links naar de eigen site geven geen 404.', 'draad'],
+            [['links'], 'Interne links werken', 'hoog', 'site', 'Alle links naar de eigen site op de geteste pagina\'s, elke unieke link één keer (tot 1000). Stuk is: een foutcode (404, 410, 500 enz.), geen antwoord binnen 15 s, of meer dan 5 doorverwijzingen achter elkaar. Per kapotte link staat erbij op welke pagina\'s hij staat. Externe links tellen nog niet mee.', 'draad'],
+            [['links-redirect'], 'Links wijzen direct naar het juiste adres', 'laag', 'site', 'Een interne link die werkt, maar eerst via een doorverwijzing (301, 302) gaat, bijvoorbeeld een oud adres of http in plaats van https. Ketens van meer stappen staan erbij.', 'google'],
             [['console'], 'Geen JavaScript-fouten', 'middel', 'pagina', 'Geen fouten in de browserconsole.', 'draad'],
         ],
         'schermen' => [

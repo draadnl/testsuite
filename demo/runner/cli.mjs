@@ -6,6 +6,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { connect } from 'node:tls';
 import { resolveTxt } from 'node:dns/promises';
+import { checkLinks, linkReport } from './links.mjs';
 
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 const input = JSON.parse(await new Promise((r) => { let s = ''; process.stdin.on('data', (d) => (s += d)); process.stdin.on('end', () => r(s)); }));
@@ -372,7 +373,7 @@ try {
   // 3. Per pagina
   const trackersSeen = new Set();
   const chromeErr = new Set(), chromeOver = new Set(); // om Firefox en WebKit tegen Chrome af te zetten
-  const pageOut = [], spell = [], headCache = new Map(); // menu-links staan op elke pagina: één keer checken
+  const pageOut = [], spell = [], linkPages = new Map(); // interne link -> pagina's waar hij op staat
   for (const [i, url] of pages.entries()) {
     if (i === 0) emit({ ev: 'phase', key: 'meten' });
     emit({ ev: 'page', i, n: pages.length, url });
@@ -394,10 +395,11 @@ try {
       add('werking', 'status', 'Pagina geeft status 200', 'kritiek', status === 200, url, `Status ${status}`, 'Zorg dat de pagina zonder fout of omweg laadt.');
       add('werking', 'console', 'Geen JavaScript-fouten', 'middel', !consoleErrors.length, url, consoleErrors.slice(0, 3).join('\n') || null, 'Los de fouten op die in de console staan.');
       add('werking', 'requests', 'Alle bestanden laden', 'hoog', !failed.length, url, failed.slice(0, 5).join('\n') || null, 'Repareer of verwijder de bestanden die niet laden.');
-      const links = [...new Set(await p.$$eval('a[href]', (as) => as.map((a) => a.href).filter((h) => h.startsWith('http'))))].filter((h) => new URL(h).host === start.host).slice(0, 15);
-      const broken = [];
-      for (const l of links) { if (!headCache.has(l)) headCache.set(l, (await get(l, { method: 'HEAD' })).status); if (headCache.get(l) >= 400) broken.push(`${headCache.get(l)} ${l}`); }
-      add('werking', 'links', 'Interne links werken', 'hoog', !broken.length, url, broken.join('\n') || null, 'Pas de links aan of zet een doorverwijzing op de oude adressen.');
+      // Links alleen verzamelen; na alle pagina's checken we elke unieke link één keer.
+      const site = start.hostname.replace(/^www\./, '');
+      for (const h of await p.$$eval('a[href]', (as) => as.map((a) => a.href))) {
+        try { const u = new URL(h); u.hash = ''; if (/^https?:$/.test(u.protocol) && u.hostname.replace(/^www\./, '') === site) (linkPages.get(u.href) ?? linkPages.set(u.href, new Set()).get(u.href)).add(new URL(url).pathname); } catch {}
+      }
     }
 
     const meta = await p.evaluate(() => ({
@@ -459,6 +461,15 @@ try {
     }
     pageOut.push({ url, status, title: meta.title, shot });
     await p.close();
+  }
+
+  // Interne links: elke unieke link één keer, als één check voor de hele site.
+  // ponytail: max 1000 links, 5 tegelijk; externe links, ankers en zachte 404's nog niet.
+  if (want('werking') && linkPages.size) {
+    const { broken, redirected } = linkReport(await checkLinks([...linkPages.keys()].slice(0, 1000), UA), linkPages);
+    const n = Math.min(linkPages.size, 1000);
+    add('werking', 'links', 'Interne links werken', 'hoog', !broken.length, start.href, broken.length ? `${broken.length} van ${n} links stuk:\n` + broken.slice(0, 50).join('\n') : `${n} links gecontroleerd`, 'Pas de links aan of zet een doorverwijzing op de oude adressen.');
+    add('werking', 'links-redirect', 'Links wijzen direct naar het juiste adres', 'laag', !redirected.length, start.href, redirected.length ? `${redirected.length} links gaan via een doorverwijzing:\n` + redirected.slice(0, 50).join('\n') : null, 'Laat de link direct naar het eindadres wijzen, dan is er geen omweg (sneller, en Google volgt lange ketens niet).');
   }
 
   // Firefox en WebKit (de motor van Safari): dezelfde pagina's, alleen wat daar anders gaat dan in Chrome telt.
