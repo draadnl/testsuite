@@ -73,7 +73,9 @@ const PROPS = { font: 'lettertype', size: 'tekstgrootte', weight: 'dikte', lh: '
 const styles = (p) => p.evaluate((roles) => {
   const out = {};
   for (const [key, , sel] of roles) {
-    const el = [...document.querySelectorAll(sel)].find((e) => e.offsetWidth > 0 && e.offsetHeight > 0 && getComputedStyle(e).visibility !== 'hidden');
+    // Echt zichtbaar (geen sr-only "Naar inhoud" van 1px); een knop moet tekst hebben en knopformaat (geen menupijl).
+    const el = [...document.querySelectorAll(sel)].find((e) => e.offsetWidth > 1 && e.offsetHeight > 1 && getComputedStyle(e).visibility !== 'hidden'
+      && (key !== 'knop' || (e.offsetWidth >= 20 && e.offsetHeight >= 16 && e.innerText.trim().length >= 2)));
     if (!el) continue;
     const s = getComputedStyle(el);
     out[key] = {
@@ -554,7 +556,7 @@ try {
         }
         if (!compared) add('ontwerp', 'rollen', 'Ontwerp en site hebben vergelijkbare onderdelen', 'hoog', false, out.url, 'Geen koppen, tekst of knoppen gevonden aan beide kanten.', 'Controleer of het ontwerp-adres een gewone HTML-pagina is.');
         const sh = new Set(st.sh), missing = [...new Set(st.dh)].filter((h) => !sh.has(h));
-        add('ontwerp', 'koppen', 'Alle koppen uit het ontwerp staan op de site', 'middel', !missing.length, out.url, missing.length ? `${missing.length} ontbreken: ${missing.slice(0, 5).map((h) => `"${h}"`).join(', ')}` : null, 'Kijk of deze secties ontbreken of een andere tekst hebben gekregen.');
+        add('ontwerp', 'koppen', 'Alle koppen uit het ontwerp staan op de site', 'middel', !missing.length, out.url, missing.length ? `${missing.length} ${missing.length === 1 ? 'ontbreekt' : 'ontbreken'}: ${missing.slice(0, 5).map((h) => `"${h}"`).join(', ')}` : null, 'Kijk of deze secties ontbreken of een andere tekst hebben gekregen.');
       }
       add('ontwerp', 'koppeling', "Pagina's van het ontwerp gevonden op de site", 'hoog', pairs.length > 0, input.design, pairs.length ? null : `Geen van de ${dPages.size} ontwerppagina's komt overeen met een geteste pagina.`, 'Test dezelfde pagina\'s als in het ontwerp, bijvoorbeeld via "Extra pagina\'s".');
       design = { url: input.design, pairs: pairs.length, unpaired };

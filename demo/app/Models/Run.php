@@ -33,11 +33,11 @@ class Run extends Model
             return false;
         }
         $uitz = Uitzondering::voor($this->url);
-        $score = \App\Support\Score::calculate(Uitzondering::filterChecks($this->result['checks'], $uitz), $this->themes);
+        $score = \App\Support\Score::calculate(Uitzondering::filterChecks($this->result['checks'], $uitz), $this->themes, (bool) $this->noindex);
         $result = [...$this->result, ...$score];
         // Voor en na: het voor-adres telt met de uitzonderingen van het na-adres (zelfde paden), anders lijkt een uitzondering "opgelost".
         if (isset($result['voor']['checks'])) {
-            $v = \App\Support\Score::calculate(Uitzondering::filterChecks($result['voor']['checks'], $uitz), $this->themes);
+            $v = \App\Support\Score::calculate(Uitzondering::filterChecks($result['voor']['checks'], $uitz), $this->themes, (bool) $this->noindex);
             $result['voor'] = [...$result['voor'], 'score' => $v['total'], 'themes' => $v['themes'], 'findings' => $v['findings']];
         }
         $this->update(['score' => $score['total'], 'result' => $result]);

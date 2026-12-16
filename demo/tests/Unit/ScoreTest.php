@@ -48,3 +48,10 @@ it('laat ontwerp buiten het totaalcijfer', function () {
     $s = Score::calculate($checks, ['werking', 'ontwerp']);
     expect($s['total'])->toBe(100)->and($s['themes']['ontwerp'])->toBe(0);
 });
+
+it('geeft een totaal zonder Google en AI als de site niet vindbaar hoort te zijn', function () {
+    $themes = array_values(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART, Score::NOINDEX));
+    $checks = array_map(fn ($t) => ['theme' => $t, 'id' => 'x', 'title' => 'x', 'sev' => 'hoog', 'pass' => true, 'where' => 'a', 'detail' => null, 'fix' => null], $themes);
+    expect(Score::calculate($checks, $themes)['total'])->toBeNull()
+        ->and(Score::calculate($checks, $themes, true)['total'])->toBe(100);
+});

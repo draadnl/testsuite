@@ -22,6 +22,9 @@ class Score
     /** Los van de rest: alleen met een ontwerp-adres, en niet in het totaalcijfer. */
     public const APART = ['ontwerp'];
 
+    /** Bij "hoort niet vindbaar te zijn" vallen deze thema's weg; het totaal kan dan zonder. */
+    public const NOINDEX = ['google', 'ai'];
+
     public const WEIGHT = ['kritiek' => 10, 'hoog' => 5, 'middel' => 2, 'laag' => 1];
 
     public const SEV_ORDER = ['kritiek' => 0, 'hoog' => 1, 'middel' => 2, 'laag' => 3];
@@ -31,7 +34,7 @@ class Score
      * Totaal = gemiddelde van de thema's, alleen als alle beschikbare thema's meedoen.
      * Drie of meer kritieke fouten: totaal maximaal 69.
      */
-    public static function calculate(array $checks, array $themes): array
+    public static function calculate(array $checks, array $themes, bool $noindex = false): array
     {
         $scores = [];
         foreach ($themes as $theme) {
@@ -68,7 +71,7 @@ class Score
         $blocking = count(array_filter($findings, fn ($f) => $f['sev'] === 'kritiek'));
         // Ontwerp telt niet mee in het totaal: dat gaat over hoe goed het ontwerp is nagebouwd, niet over de site.
         $measured = array_filter($scores, fn ($s, $k) => $s !== null && ! in_array($k, self::APART), ARRAY_FILTER_USE_BOTH);
-        $complete = ! array_diff(array_keys(self::THEMES), self::NOT_BUILT, self::APART, $themes);
+        $complete = ! array_diff(array_keys(self::THEMES), self::NOT_BUILT, self::APART, $noindex ? self::NOINDEX : [], $themes);
         $totalScore = $complete && $measured ? (int) round(array_sum($measured) / count($measured)) : null;
         // Eén thema gekozen: die themascore is de score.
         $own = array_values(array_diff($themes, self::APART));

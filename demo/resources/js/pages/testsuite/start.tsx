@@ -19,14 +19,16 @@ const EST: Record<string, string> = {
 };
 
 export default function Start({ themes, recent }: { themes: Theme[]; recent: Recent[] }) {
-    const openKeys = themes.filter((t) => t.available).map((t) => t.key);
-    const form = useForm({ url: 'https://', url2: 'https://', type: 'steekproef', themes: openKeys, noindex: false, extra: '', design_url: '' });
+    const NOINDEX = ['google', 'ai']; // vallen weg bij "hoort niet vindbaar te zijn"
+    const allKeys = themes.filter((t) => t.available).map((t) => t.key);
+    const form = useForm({ url: 'https://', url2: 'https://', type: 'steekproef', themes: allKeys, noindex: false, extra: '', design_url: '' });
     const [withDesign, setWithDesign] = useState(false);
+    const openKeys = form.data.noindex ? allKeys.filter((k) => !NOINDEX.includes(k)) : allKeys;
     const sel = form.data.themes;
-    const all = sel.length === openKeys.length;
+    const all = openKeys.every((k) => sel.includes(k));
     const toggle = (k: string) => form.setData('themes', sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
     const name = (k: string) => themes.find((t) => t.key === k)!.name;
-    const summary = all ? "Alle zeven thema's" : !sel.length ? 'Kies minstens één thema' : sel.length === 1 ? 'Alleen ' + name(sel[0]) : sel.length < 4 ? sel.map(name).join(', ') : sel.length + " thema's";
+    const summary = all ? (form.data.noindex ? "Alle thema's, zonder vindbaarheid" : "Alle zeven thema's") : !sel.length ? 'Kies minstens één thema' : sel.length === 1 ? 'Alleen ' + name(sel[0]) : sel.length < 4 ? sel.map(name).join(', ') : sel.length + " thema's";
 
     return (
         <section className="view">
@@ -53,9 +55,21 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                         <input className="url-big" type="url" id="url" value={form.data.url} onChange={(e) => form.setData('url', e.target.value)} autoComplete="url" />
                         {form.errors.url && <span className="err">{form.errors.url}</span>}
                         <label className="check" htmlFor="noindex">
-                            <input type="checkbox" id="noindex" checked={form.data.noindex} onChange={(e) => form.setData('noindex', e.target.checked)} />{' '}
+                            <input
+                                type="checkbox"
+                                id="noindex"
+                                checked={form.data.noindex}
+                                onChange={(e) =>
+                                    form.setData((d) => ({
+                                        ...d,
+                                        noindex: e.target.checked,
+                                        // Aan: Google en AI eruit. Uit: weer aan, als de rest ook aan stond.
+                                        themes: e.target.checked ? d.themes.filter((k) => !NOINDEX.includes(k)) : d.themes.length === allKeys.length - NOINDEX.length ? allKeys : d.themes,
+                                    }))
+                                }
+                            />{' '}
                             <span>
-                                Hoort niet vindbaar te zijn <span className="small">(bijvoorbeeld een testomgeving). Dan tellen "onvindbaar voor Google" en "AI-bots geweerd" niet mee.</span>
+                                Hoort niet vindbaar te zijn <span className="small">(bijvoorbeeld een testomgeving). Dan vallen Vindbaar in Google en Vindbaar in AI weg.</span>
                             </span>
                         </label>
                     </div>
@@ -91,10 +105,10 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                 <div className="msel-pop" role="group" aria-labelledby="themeLbl">
                                     {/* Ontwerp gaat via "Vergelijk met het ontwerp" hieronder, niet als thema. */}
                                     {themes.filter((t) => t.key !== 'ontwerp').map((t) => (
-                                        <label key={t.key} className={t.available ? '' : 'off'}>
-                                            <input type="checkbox" disabled={!t.available} checked={sel.includes(t.key)} onChange={() => toggle(t.key)} />
+                                        <label key={t.key} className={t.available && openKeys.includes(t.key) ? '' : 'off'}>
+                                            <input type="checkbox" disabled={!openKeys.includes(t.key)} checked={sel.includes(t.key)} onChange={() => toggle(t.key)} />
                                             <b className="nm">{t.name}</b>
-                                            {!t.available && <span>komt later</span>}
+                                            {!t.available ? <span>komt later</span> : !openKeys.includes(t.key) && <span>hoort niet vindbaar</span>}
                                         </label>
                                     ))}
                                     <label className="msel-all">

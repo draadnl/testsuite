@@ -56,7 +56,7 @@ class RunTest implements ShouldQueue
         }
         $done = $this->runner([...$input, 'url' => $run->url]);
 
-        $score = Score::calculate(Uitzondering::filterChecks($done['checks'], Uitzondering::voor($run->url)), $run->themes);
+        $score = Score::calculate(Uitzondering::filterChecks($done['checks'], Uitzondering::voor($run->url)), $run->themes, $run->noindex);
         $run->update([
             'status' => 'klaar',
             'phase' => null,

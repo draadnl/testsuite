@@ -66,6 +66,11 @@ class RunController extends Controller
             [$data['url'], $data['voor_url']] = [$data['url2'], $data['url']];
         }
         unset($data['url2']);
+        // Hoort niet vindbaar te zijn: Google en AI hoeven niet getest.
+        if ($data['noindex'] ?? false) {
+            $data['themes'] = array_values(array_diff($data['themes'], Score::NOINDEX));
+            abort_if(! $data['themes'], 422, 'Kies minstens één ander thema.');
+        }
         // Zonder ontwerp vervalt het thema Ontwerp; met ontwerp telt het mee.
         if ($data['design_url'] ?? null) {
             $data['themes'][] = 'ontwerp';
