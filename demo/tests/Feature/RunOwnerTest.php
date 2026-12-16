@@ -52,3 +52,20 @@ it('stopt een test, en een gestopte test start niet meer', function () {
 
     $this->post("/tests/{$run->id}/stop")->assertStatus(409);
 });
+
+it('vinkt een pagina af, en een hertest die het nog vindt zet hem terug op niet opgelost', function () {
+    $this->actingAs(User::factory()->create(['name' => 'Freek']));
+    $finding = ['theme' => 'werking', 'id' => 'h1', 'title' => 'Eén h1', 'sev' => 'middel', 'fix' => null, 'pages' => [['url' => 'https://example.com/a', 'detail' => null], ['url' => 'https://example.com/b', 'detail' => null]]];
+    $run = Run::create(['url' => 'https://example.com', 'type' => 'steekproef', 'themes' => ['werking'], 'status' => 'klaar', 'result' => ['findings' => [$finding], 'themes' => []]]);
+
+    $this->post("/tests/{$run->id}/afvinken", ['theme' => 'werking', 'check_id' => 'h1', 'paths' => ['https://example.com/a'], 'aan' => true])->assertRedirect();
+    $pages = fn ($r) => $this->get("/tests/{$r->id}")->viewData('page')['props']['run']['result']['findings'][0]['pages'];
+    expect($pages($run)[0]['vink']['door'])->toBe('Freek')->and($pages($run)[0]['vink']['oud'])->toBeFalse()->and($pages($run)[1])->not->toHaveKey('vink');
+
+    $this->travel(1)->minutes();
+    $hertest = Run::create(['url' => 'https://example.com', 'type' => 'steekproef', 'themes' => ['werking'], 'status' => 'klaar', 'result' => ['findings' => [$finding], 'themes' => []]]);
+    expect($pages($hertest)[0]['vink']['oud'])->toBeTrue();
+
+    $this->post("/tests/{$run->id}/afvinken", ['theme' => 'werking', 'check_id' => 'h1', 'paths' => ['https://example.com/a'], 'aan' => false]);
+    expect($pages($run)[0])->not->toHaveKey('vink');
+});

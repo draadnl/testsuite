@@ -8,6 +8,7 @@ use App\Models\Uitzondering;
 use App\Support\Score;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -94,6 +95,28 @@ class RunController extends Controller
         RunTest::dispatch($new);
 
         return to_route('runs.show', $new);
+    }
+
+    /** Werklijst: één pagina van een bevinding afvinken of weer openzetten. */
+    public function vink(Request $request, Run $run)
+    {
+        $data = $request->validate([
+            'theme' => ['required', 'string', 'max:40'],
+            'check_id' => ['required', 'string', 'max:120'],
+            'paths' => ['required', 'array', 'max:200'],
+            'paths.*' => ['nullable', 'string', 'max:500'],
+            'aan' => ['required', 'boolean'],
+        ]);
+        $keys = ['site' => Uitzondering::site($run->url), 'theme' => $data['theme'], 'check_id' => $data['check_id']];
+        foreach ($data['paths'] as $url) {
+            $row = [...$keys, 'path' => Uitzondering::pad($url)];
+            DB::table('afgevinkt')->where($row)->delete();
+            if ($data['aan']) {
+                DB::table('afgevinkt')->insert([...$row, 'user_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }
+
+        return back();
     }
 
     /** Lopende of wachtende test afbreken. De job ziet de status en stopt de runner binnen een paar seconden. */
@@ -213,6 +236,16 @@ class RunController extends Controller
         } else {
             $findings = array_map(fn ($f) => [...$f, 'st' => 'open'], $findings);
         }
+
+        // Afgevinkt per pagina. Afgevinkt vóór deze test en toch weer gevonden = niet opgelost.
+        $vink = DB::table('afgevinkt')->leftJoin('users', 'users.id', '=', 'afgevinkt.user_id')
+            ->where('site', Uitzondering::site($run->url))->get(['theme', 'check_id', 'path', 'afgevinkt.created_at', 'users.name'])
+            ->keyBy(fn ($v) => $v->theme.'|'.$v->check_id.'|'.$v->path);
+        $findings = array_map(fn ($f) => [...$f, 'pages' => array_map(function ($p) use ($f, $vink, $run) {
+            $v = $vink->get($f['theme'].'|'.$f['id'].'|'.Uitzondering::pad($p['url']));
+
+            return $v ? [...$p, 'vink' => ['door' => $v->name, 'op' => $v->created_at, 'oud' => $v->created_at < $run->created_at->toDateTimeString()]] : $p;
+        }, $f['pages'])], $findings);
 
         return Inertia::render('testsuite/run', [
             'run' => $run->only(['id', 'url', 'voor_url', 'design_url', 'type', 'themes', 'status', 'phase', 'pages', 'log', 'score', 'error', 'noindex', 'created_at']) + ['door' => $run->user?->name,

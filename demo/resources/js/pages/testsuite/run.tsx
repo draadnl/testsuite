@@ -35,8 +35,11 @@ type Finding = {
     fix: string | null;
     st: St;
     site?: boolean; // check voor de hele site (https, headers, links)
-    pages: { url: string | null; detail: string | null }[];
+    pages: { url: string | null; detail: string | null; vink?: Vink }[];
 };
+// Afgevinkt in de werklijst. oud = afgevinkt vóór deze test, en toch weer gevonden.
+type Vink = { door: string | null; op: string; oud: boolean };
+const isDone = (p: { vink?: Vink }) => !!p.vink && !p.vink.oud;
 type Result = {
     total: number | null;
     capped: boolean;
@@ -1030,6 +1033,11 @@ function Report({
                             {open !== list.length
                                 ? ` · ${open} nog te doen`
                                 : ""}
+                            {(() => {
+                                const ps = list.filter(openF).flatMap((f) => f.pages);
+                                const d = ps.filter(isDone).length;
+                                return d ? ` · ${d} van ${ps.length} pagina's afgevinkt` : "";
+                            })()}
                             {exGroups.length > 0 && (
                                 <>
                                     {" · "}
@@ -1773,6 +1781,8 @@ function FRow({
           ? `${f.pages.length} pagina's`
           : paths.join(", ");
     const first = f.pages.find((p) => p.detail)?.detail;
+    const done = f.pages.filter(isDone).length;
+    const notFixed = f.pages.filter((p) => p.vink?.oud).length;
     // Lijst in de uitleg (bijv. kapotte links): de eerste regels meteen tonen, niet pas na een klik.
     const list =
         f.pages.length === 1 && first?.includes("\n") ? first.split("\n") : null;
@@ -1799,7 +1809,7 @@ function FRow({
         );
 
     return (
-        <div className={"frow " + f.st}>
+        <div className={"frow " + f.st + (done === f.pages.length && f.st !== "opgelost" ? " done" : "")}>
             <span className={"stripe " + f.sev} />
             <div className="fbody">
                 <b>{f.title}</b>
@@ -1808,6 +1818,10 @@ function FRow({
                     {first && f.pages.length === 1
                         ? ` · ${first.split("\n")[0].slice(0, 90)}`
                         : ""}
+                    {done > 0 && f.st !== "opgelost" && (
+                        <span className="f-done"> · {done === f.pages.length ? "Afgevinkt" : `${done} van ${f.pages.length} afgevinkt`}</span>
+                    )}
+                    {notFixed > 0 && f.st !== "opgelost" && <span className="f-notfixed"> · {notFixed} afgevinkt maar nog niet opgelost</span>}
                 </span>
                 {list && (
                     <code className="f-list">
@@ -1820,7 +1834,7 @@ function FRow({
                     <div className="f-acts">
                         <details>
                             <summary>Zo los je het op</summary>
-                            <FixPanel f={f} />
+                            <FixPanel f={f} runId={runId} />
                         </details>
                         {!ex && (
                             <button
@@ -1915,8 +1929,11 @@ function FRow({
 }
 
 /** Uitklapblok bij een bevinding: eerst wat je doet, dan per pagina wat de suite zag. */
-function FixPanel({ f }: { f: Finding }) {
+function FixPanel({ f, runId }: { f: Finding; runId: number }) {
     const [all, setAll] = useState(false);
+    const vink = (urls: (string | null)[], aan: boolean) =>
+        router.post(`/tests/${runId}/afvinken`, { theme: f.theme, check_id: f.id, paths: urls, aan }, { preserveScroll: true, preserveState: true });
+    const allDone = f.pages.every(isDone);
     const MAX = 6;
     const shown = all ? f.pages : f.pages.slice(0, MAX);
     return (
@@ -1934,12 +1951,22 @@ function FixPanel({ f }: { f: Finding }) {
                 </div>
             )}
             <div className="fix-where">
-                <span className="fix-lbl">
-                    {f.site ? "Op de hele site" : f.pages.length === 1 ? "Op deze pagina" : `Op deze ${f.pages.length} pagina's`}
-                </span>
+                <div className="fix-where-h">
+                    <span className="fix-lbl">
+                        {f.site ? "Op de hele site" : f.pages.length === 1 ? "Op deze pagina" : `Op deze ${f.pages.length} pagina's`}
+                    </span>
+                    {f.pages.length > 1 && (
+                        <button type="button" className="linkbtn" onClick={() => vink(f.pages.map((p) => p.url), !allDone)}>
+                            {allDone ? "Alles weer openzetten" : "Alles afvinken"}
+                        </button>
+                    )}
+                </div>
                 <ul className="fix-pages">
                     {shown.map((p, i) => (
-                        <li key={i}>
+                        <li key={i} className={isDone(p) ? "is-done" : ""}>
+                            <label className="fix-tick" title={p.vink && !p.vink.oud ? `Afgevinkt${p.vink.door ? " door " + p.vink.door : ""} op ${longDay(p.vink.op)}` : "Afvinken als gedaan"}>
+                                <input type="checkbox" checked={isDone(p)} onChange={(e) => vink([p.url], e.target.checked)} aria-label={`${p.url ? path(p.url) : "Hele site"} afgevinkt`} />
+                            </label>
                             {p.url ? (
                                 <a className="fix-path" href={p.url} target="_blank" rel="noreferrer" title={p.url}>
                                     {path(p.url)}
@@ -1947,7 +1974,14 @@ function FixPanel({ f }: { f: Finding }) {
                             ) : (
                                 <span className="fix-path">Hele site</span>
                             )}
-                            {p.detail && <Detail text={p.detail} />}
+                            <div className="fix-what">
+                                {p.detail && <Detail text={p.detail} />}
+                                {p.vink?.oud && (
+                                    <span className="fix-notfixed">
+                                        Afgevinkt{p.vink.door ? ` door ${p.vink.door}` : ""} op {longDay(p.vink.op)}, maar deze test vond het nog. Vink opnieuw af als het nu echt is opgelost.
+                                    </span>
+                                )}
+                            </div>
                         </li>
                     ))}
                 </ul>

@@ -25,6 +25,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/tests/{run}/rapport.pdf', [RunController::class, 'pdf'])->name('runs.pdf');
     Route::get('/tests/{run}/werklijst.csv', [RunController::class, 'csv'])->name('runs.csv');
     Route::get('/tests/{run}/shots/{file}', [RunController::class, 'shot'])->where('file', '(voor/)?[A-Za-z0-9-]+\.jpg')->name('runs.shot');
+    Route::post('/tests/{run}/afvinken', [RunController::class, 'vink'])->name('runs.vink');
     Route::post('/tests/{run}/stop', [RunController::class, 'stop'])->name('runs.stop');
     Route::post('/tests/{run}/opnieuw', [RunController::class, 'retry'])->name('runs.retry');
     Route::post('/tests/{run}/uitzonderingen', [RunController::class, 'except'])->name('runs.except');
