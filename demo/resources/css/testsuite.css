@@ -289,6 +289,7 @@ details[open] .chev{transform:rotate(-135deg)}
 .rh-facts a{color:var(--fg);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 .rh-facts a:hover{color:var(--accent-ink);text-decoration-color:currentColor}
 @media (max-width:36rem){.rh-facts>div{padding:0 1rem}}
+.rp-links{display:flex;flex-wrap:wrap;gap:.4rem 1.25rem}
 .rh-del{background:none;border:0;padding:.25rem 0;font:600 .85rem var(--sans);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .rh-del:hover{color:var(--accent-ink)}
 .a-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;align-items:start}
@@ -371,6 +372,33 @@ details[open] .chev{transform:rotate(-135deg)}
 .frow details summary::after{content:" +"}
 .frow details[open] summary::after{content:" −"}
 .frow details p{font-size:.9rem;margin:.35rem 0;max-width:62ch}
+.f-acts details[open]{flex-basis:100%}
+/* Zo los je het op: oplossing bovenaan, daaronder per pagina wat de suite zag */
+.fix{margin-top:.6rem;display:grid;gap:1.1rem;padding:1rem 1.15rem 1.1rem;background:var(--canvas);border-radius:var(--r-small);box-shadow:inset 0 0 0 1px var(--line);animation:st-in .25s var(--ease) both}
+.fix-lbl{display:block;font-size:.7rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent-ink);margin-bottom:.3rem}
+.fix-how p{margin:0;font-size:.98rem;font-weight:500;color:var(--fg);max-width:62ch}
+.fix-ext{font-weight:600;font-size:.95rem;color:var(--fg);text-underline-offset:3px}
+.fix-ext:hover{color:var(--accent-ink)}
+.fix-pages{list-style:none;margin:0;padding:0;display:grid}
+.fix-pages li{display:grid;grid-template-columns:minmax(9rem,15rem) minmax(0,1fr);gap:.3rem 1.25rem;padding:.55rem 0;border-top:1px solid var(--line);align-items:baseline}
+.fix-pages li:first-child{border-top:0;padding-top:.15rem}
+.fix-pages li:only-child,.fix-pages li:has(> a:only-child){grid-template-columns:1fr}
+@media (max-width:40rem){.fix-pages li{grid-template-columns:1fr}}
+.fix-path{font-weight:600;font-size:.88rem;color:var(--fg);text-decoration:none;overflow-wrap:anywhere}
+.fix-path:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+.fix-detail{font-size:.85rem;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+div.fix-detail{display:grid;gap:.35rem}
+.fix-count{font-weight:600;color:var(--fg)}
+.fix-chips{display:flex;flex-wrap:wrap;gap:.3rem}
+.fix-chip{background:var(--surface);border-radius:.35rem;padding:.15rem .5rem;font-size:.8rem;color:var(--fg);line-height:1.4}
+.fix-chip.more{background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--muted)}
+.fix-cmp{display:grid;gap:.3rem}
+.fix-cmp>span{display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .9rem}
+.fix-cmp i{font-style:normal;font-size:.72rem;font-weight:700;letter-spacing:.06em;color:var(--muted);min-width:3.4rem;font-variant-numeric:tabular-nums}
+.fix-cmp b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+.fix-lines{list-style:none;margin:0;padding:0;display:grid;gap:.15rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem}
+.fix-more{font-size:.82rem;margin-top:.4rem}
+@media (prefers-reduced-motion:reduce){.fix{animation:none}}
 .frow .check{font-size:.85rem}
 .empty-w{padding:1.5rem 0;color:var(--muted);font-size:.92rem}
 .side-h{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;margin-bottom:.85rem}
