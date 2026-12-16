@@ -38,6 +38,14 @@ const agentScan = () => {
   const vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; };
   const name = (e) => (e.id ? '#' + e.id : e.getAttribute('name') ? `${e.tagName.toLowerCase()}[name=${e.getAttribute('name')}]` : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '')).slice(0, 50);
   const label = (e) => (e.labels?.[0]?.innerText || e.getAttribute('aria-label') || document.getElementById(e.getAttribute('aria-labelledby') || '')?.innerText || e.title || '').trim();
+  // Een veld zoals een mens het ziet: label, anders placeholder, anders name; een gegenereerde id als laatste.
+  const veld = (e) => {
+    const kort = (t) => t.replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (label(e)) return `Veld "${kort(label(e))}"`;
+    if (e.placeholder) return `Veld met placeholder "${kort(e.placeholder)}"`;
+    if (e.getAttribute('name')) return `Veld name="${kort(e.getAttribute('name'))}"`;
+    return `Veld ${name(e)}`;
+  };
   const ACT = 'a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch],[tabindex]';
   // Eigen cursor: pointer (niet geërfd) of onclick, zonder dat het een echte knop of link is.
   const fake = [...document.querySelectorAll('body *')].filter((e) => {
@@ -47,7 +55,7 @@ const agentScan = () => {
   }).map(name);
   const fields = [...document.querySelectorAll('input,select,textarea')].filter((e) => !['hidden', 'submit', 'button', 'reset', 'image'].includes(e.type) && vis(e));
   const search = (e) => e.type === 'search' || /zoek|search|^q$|^s$/i.test([e.name, e.id, e.placeholder, label(e)].join(' '));
-  const noName = fields.filter((e) => !label(e)).map((e) => name(e) + (e.placeholder ? ` (alleen placeholder "${e.placeholder.slice(0, 30)}")` : ''));
+  const noName = fields.filter((e) => !label(e)).map((e) => veld(e) + (e.placeholder ? ' (alleen een placeholder, geen label)' : ''));
   const KIND = [[/e-?mail/i, 'email', 'email'], [/telefoon|phone|\btel\b|mobiel/i, 'tel', 'tel'], [/postcode|zip/i, null, 'postal-code'], [/voornaam|first.?name/i, null, 'given-name'], [/achternaam|last.?name|surname/i, null, 'family-name'], [/\bnaam\b|^name$|full.?name/i, null, 'name']];
   let kinds = 0; const auto = [];
   for (const e of fields) {
@@ -56,8 +64,8 @@ const agentScan = () => {
     if (!k) continue;
     kinds++;
     const [, type, ac] = k, ea = (e.getAttribute('autocomplete') || '').trim();
-    const why = [type && e.type !== type && `type="${e.type}", hoort ${type}`, (!ea || ea === 'off') && `geen autocomplete="${ac}"`].filter(Boolean);
-    if (why.length) auto.push(`${name(e)}: ${why.join(', ')}`);
+    const why = [type && e.type !== type && `type="${e.type}" moet type="${type}" zijn`, (!ea || ea === 'off') && `geen autocomplete="${ac}"`].filter(Boolean);
+    if (why.length) auto.push(`${veld(e)}: ${why.join(', ')}`);
   }
   const SUBMIT = 'button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]';
   const loose = fields.filter((e) => !e.form && !search(e)).length;
