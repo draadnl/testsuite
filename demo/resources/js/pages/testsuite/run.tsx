@@ -71,6 +71,7 @@ type Run = {
     noindex: boolean;
     created_at: string;
     finished_at?: string | null;
+    mijn?: boolean; // zelf gestart: alleen dan een melding
 };
 type Earlier = {
     id: number;
@@ -141,7 +142,7 @@ export default function RunPage(props: Props) {
         if (was.current && !running) {
             // Net klaar: alles opnieuw laden (werklijst, eerdere tests, spelling), en een melding als je ergens anders zit.
             router.reload();
-            if ("Notification" in window && Notification.permission === "granted" && (document.hidden || !document.hasFocus())) {
+            if (run.mijn && "Notification" in window && Notification.permission === "granted" && (document.hidden || !document.hasFocus())) {
                 const ok = run.status === "klaar";
                 const n = new Notification(ok ? `Test klaar: ${host(run.url)}` : `Test ${run.status}: ${host(run.url)}`, {
                     body: ok ? (run.score != null ? `Score ${run.score}. Klik om het rapport te openen.` : "Klik om het rapport te openen.") : run.error ?? "",
@@ -459,7 +460,7 @@ function Busy({ run, themes }: Props) {
                     <span>
                         Je kunt dit scherm sluiten. Het rapport verschijnt hier vanzelf. {skipped.length ? `Overgeslagen: ${skipped.join(", ")}.` : ""}
                     </span>
-                    <Melding />
+                    {run.mijn && <Melding />}
                     <Stoppen id={run.id} queued={queued} />
                 </div>
             </div>
