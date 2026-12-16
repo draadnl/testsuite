@@ -1,0 +1,30 @@
+<?php
+
+use App\Mcp\Servers\TestsuiteServer;
+use App\Mcp\Tools\Afvinken;
+use App\Mcp\Tools\Hertest;
+use App\Mcp\Tools\Tests;
+use App\Mcp\Tools\Werklijst;
+use App\Models\Run;
+use App\Models\User;
+use Illuminate\Support\Facades\Queue;
+
+it('leest de werklijst, vinkt af en start een hertest via de MCP', function () {
+    Queue::fake();
+    $user = User::factory()->create(['name' => 'Freek']);
+    $finding = ['theme' => 'werking', 'id' => 'h1', 'title' => 'Eén h1', 'sev' => 'middel', 'fix' => 'Zet er een h1 op.', 'pages' => [['url' => 'https://example.com/a', 'detail' => null]]];
+    $run = Run::create(['url' => 'https://example.com', 'type' => 'steekproef', 'themes' => ['werking'], 'status' => 'klaar', 'result' => ['findings' => [$finding], 'themes' => []]]);
+
+    TestsuiteServer::actingAs($user)->tool(Tests::class, ['site' => 'example'])->assertOk()->assertSee('example.com');
+    TestsuiteServer::actingAs($user)->tool(Werklijst::class, ['test' => $run->id])->assertOk()->assertSee('Zet er een h1 op.');
+    TestsuiteServer::actingAs($user)->tool(Afvinken::class, ['test' => $run->id, 'theme' => 'werking', 'check_id' => 'h1', 'paginas' => ['/a']])->assertOk();
+    TestsuiteServer::actingAs($user)->tool(Werklijst::class, ['test' => $run->id])->assertSee('afgevinkt door Freek');
+    TestsuiteServer::actingAs($user)->tool(Afvinken::class, ['test' => $run->id, 'theme' => 'werking', 'check_id' => 'bestaat-niet', 'paginas' => ['/a']])->assertHasErrors();
+    TestsuiteServer::actingAs($user)->tool(Hertest::class, ['test' => $run->id])->assertOk();
+
+    expect(Run::count())->toBe(2)->and(Run::latest('id')->first()->user_id)->toBe($user->id);
+});
+
+it('laat /mcp niet toe zonder sleutel', function () {
+    $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized();
+});

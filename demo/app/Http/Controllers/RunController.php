@@ -8,7 +8,6 @@ use App\Models\Uitzondering;
 use App\Support\Score;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Process;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -91,10 +90,7 @@ class RunController extends Controller
     /** Zelfde test nog een keer, als nieuwe run (de mislukte blijft in de lijst staan). */
     public function retry(Request $request, Run $run)
     {
-        $new = Run::create([...$run->only(['url', 'voor_url', 'design_url', 'type', 'themes', 'noindex', 'extra']), 'user_id' => $request->user()->id]);
-        RunTest::dispatch($new);
-
-        return to_route('runs.show', $new);
+        return to_route('runs.show', $run->hertest($request->user()));
     }
 
     /** Werklijst: één pagina van een bevinding afvinken of weer openzetten. */
@@ -107,14 +103,7 @@ class RunController extends Controller
             'paths.*' => ['nullable', 'string', 'max:500'],
             'aan' => ['required', 'boolean'],
         ]);
-        $keys = ['site' => Uitzondering::site($run->url), 'theme' => $data['theme'], 'check_id' => $data['check_id']];
-        foreach ($data['paths'] as $url) {
-            $row = [...$keys, 'path' => Uitzondering::pad($url)];
-            DB::table('afgevinkt')->where($row)->delete();
-            if ($data['aan']) {
-                DB::table('afgevinkt')->insert([...$row, 'user_id' => $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
-            }
-        }
+        $run->vink($data['theme'], $data['check_id'], $data['paths'], $data['aan'], $request->user()->id);
 
         return back();
     }
@@ -237,15 +226,7 @@ class RunController extends Controller
             $findings = array_map(fn ($f) => [...$f, 'st' => 'open'], $findings);
         }
 
-        // Afgevinkt per pagina. Afgevinkt vóór deze test en toch weer gevonden = niet opgelost.
-        $vink = DB::table('afgevinkt')->leftJoin('users', 'users.id', '=', 'afgevinkt.user_id')
-            ->where('site', Uitzondering::site($run->url))->get(['theme', 'check_id', 'path', 'afgevinkt.created_at', 'users.name'])
-            ->keyBy(fn ($v) => $v->theme.'|'.$v->check_id.'|'.$v->path);
-        $findings = array_map(fn ($f) => [...$f, 'pages' => array_map(function ($p) use ($f, $vink, $run) {
-            $v = $vink->get($f['theme'].'|'.$f['id'].'|'.Uitzondering::pad($p['url']));
-
-            return $v ? [...$p, 'vink' => ['door' => $v->name, 'op' => $v->created_at, 'oud' => $v->created_at < $run->created_at->toDateTimeString()]] : $p;
-        }, $f['pages'])], $findings);
+        $findings = $run->metVinkjes($findings);
 
         return Inertia::render('testsuite/run', [
             'run' => $run->only(['id', 'url', 'voor_url', 'design_url', 'type', 'themes', 'status', 'phase', 'pages', 'log', 'score', 'error', 'noindex', 'created_at']) + ['door' => $run->user?->name,
