@@ -42,7 +42,7 @@ class RunTest implements ShouldQueue
             'extra' => $run->extra ?? [],
             'noindex' => $run->noindex,
             'design' => $run->design_url,
-            'outDir' => Storage::disk('public')->path("runs/{$run->id}"),
+            'outDir' => Storage::disk('local')->path("runs/{$run->id}"),
         ];
 
         $voor = null;

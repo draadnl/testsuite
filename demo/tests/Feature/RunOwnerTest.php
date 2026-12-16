@@ -16,16 +16,26 @@ it('onthoudt wie een test start', function () {
 });
 
 it('verwijdert een test met zijn screenshots, maar niet terwijl hij loopt', function () {
-    Storage::fake('public');
+    Storage::fake('local');
     $this->actingAs(User::factory()->create());
     $run = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'klaar']);
-    Storage::disk('public')->put("runs/{$run->id}/shot.png", 'x');
+    Storage::disk('local')->put("runs/{$run->id}/shot.png", 'x');
 
     $this->delete("/tests/{$run->id}")->assertRedirect('/tests');
     expect(Run::count())->toBe(0);
-    Storage::disk('public')->assertMissing("runs/{$run->id}/shot.png");
+    Storage::disk('local')->assertMissing("runs/{$run->id}/shot.png");
 
     $bezig = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'bezig']);
     $this->delete("/tests/{$bezig->id}")->assertStatus(409);
     expect(Run::count())->toBe(1);
+});
+
+it('toont screenshots alleen aan wie is ingelogd', function () {
+    Storage::fake('local');
+    $run = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'klaar']);
+    Storage::disk('local')->put("runs/{$run->id}/p0-1440.jpg", 'x');
+
+    $this->get("/tests/{$run->id}/shots/p0-1440.jpg")->assertRedirect('/login');
+    $this->actingAs(User::factory()->create())->get("/tests/{$run->id}/shots/p0-1440.jpg")->assertOk();
+    $this->get("/tests/{$run->id}/shots/..%2F..%2F.env")->assertNotFound();
 });

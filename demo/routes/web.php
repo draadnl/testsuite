@@ -24,6 +24,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/tests/{run}', [RunController::class, 'destroy'])->name('runs.destroy');
     Route::get('/tests/{run}/rapport.pdf', [RunController::class, 'pdf'])->name('runs.pdf');
     Route::get('/tests/{run}/werklijst.csv', [RunController::class, 'csv'])->name('runs.csv');
+    Route::get('/tests/{run}/shots/{file}', [RunController::class, 'shot'])->where('file', '(voor/)?[A-Za-z0-9-]+\.jpg')->name('runs.shot');
     Route::post('/tests/{run}/opnieuw', [RunController::class, 'retry'])->name('runs.retry');
     Route::post('/tests/{run}/uitzonderingen', [RunController::class, 'except'])->name('runs.except');
     Route::delete('/tests/{run}/uitzonderingen/{ids}', [RunController::class, 'unexcept'])->where('ids', '[0-9,]+')->name('runs.unexcept');

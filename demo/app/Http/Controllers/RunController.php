@@ -91,7 +91,7 @@ class RunController extends Controller
     public function destroy(Run $run)
     {
         abort_if($run->status === 'bezig', 409, 'Deze test loopt nog.');
-        Storage::disk('public')->deleteDirectory("runs/{$run->id}");
+        Storage::disk('local')->deleteDirectory("runs/{$run->id}");
         $run->delete();
 
         return to_route('runs.index');
@@ -118,7 +118,7 @@ class RunController extends Controller
 
             return ['name' => $name, 'score' => $score, 'note' => $note, 'count' => $count[$key] ?? 0];
         })->values()->all();
-        $shotFile = ($run->pages[0]['shot'] ?? null) ? Storage::disk('public')->path("runs/{$run->id}/{$run->pages[0]['shot']}-1440.jpg") : null;
+        $shotFile = ($run->pages[0]['shot'] ?? null) ? Storage::disk('local')->path("runs/{$run->id}/{$run->pages[0]['shot']}-1440.jpg") : null;
         $typeNames = ['pagina' => 'Eén pagina', 'steekproef' => 'Steekproef', 'volledig' => 'Volledige scan', 'voorna' => 'Voor en na'];
         $measured = count(array_filter($run->result['themes'] ?? [], fn ($v) => $v !== null));
 
@@ -201,7 +201,7 @@ class RunController extends Controller
                 'result' => $run->result ? [...collect($run->result)->except(['checks', 'voor'])->all(), 'findings' => [...$findings, ...$solved]] : null,
             ],
             'themes' => self::themeList(),
-            'shotBase' => Storage::disk('public')->url("runs/{$run->id}"),
+            'shotBase' => url("tests/{$run->id}/shots"),
             'previous' => $previous?->only(['id', 'score', 'created_at']),
             'voor' => $voor ? ['url' => $run->voor_url, 'score' => $voor['score'] ?? null, 'themes' => $voor['themes'] ?? [], 'pages' => count($voor['pages'] ?? []),
                 // Screenshots van het voor-adres per pad, om in "Geteste pagina's" te wisselen tussen voor en na.
@@ -265,5 +265,14 @@ class RunController extends Controller
     private static function themeList(): array
     {
         return collect(Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'available' => ! in_array($key, Score::NOT_BUILT)])->values()->all();
+    }
+
+    /** Screenshot van een test; alleen voor wie is ingelogd (staat niet in de openbare map). */
+    public function shot(Run $run, string $file)
+    {
+        $path = Storage::disk('local')->path("runs/{$run->id}/{$file}");
+        abort_unless(is_file($path), 404);
+
+        return response()->file($path, ['Cache-Control' => 'private, max-age=604800']);
     }
 }
