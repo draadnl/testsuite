@@ -1,7 +1,8 @@
 import { Head, Link, router, usePoll } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 import PagesStage from "@/components/pages-stage";
-import { Kopieer,
+import {
+    Kopieer,
     Counter,
     day,
     Dots,
@@ -63,7 +64,16 @@ type Run = {
     status: "wachtrij" | "bezig" | "klaar" | "mislukt" | "gestopt";
     phase: string | null;
     pages:
-        { url: string; state?: string; title?: string; shot?: string; browsers?: string[]; design?: string; ontwerp?: number | false }[] | null;
+        | {
+              url: string;
+              state?: string;
+              title?: string;
+              shot?: string;
+              browsers?: string[];
+              design?: string;
+              ontwerp?: number | false;
+          }[]
+        | null;
     log?: [string, string][] | null;
     score: number | null;
     result: Result | null;
@@ -142,13 +152,27 @@ export default function RunPage(props: Props) {
         if (was.current && !running) {
             // Net klaar: alles opnieuw laden (werklijst, eerdere tests, spelling), en een melding als je ergens anders zit.
             router.reload();
-            if (run.mijn && "Notification" in window && Notification.permission === "granted" && (document.hidden || !document.hasFocus())) {
+            if (
+                run.mijn &&
+                "Notification" in window &&
+                Notification.permission === "granted" &&
+                (document.hidden || !document.hasFocus())
+            ) {
                 const ok = run.status === "klaar";
-                const n = new Notification(ok ? `Test klaar: ${host(run.url)}` : `Test ${run.status}: ${host(run.url)}`, {
-                    body: ok ? (run.score != null ? `Score ${run.score}. Klik om het rapport te openen.` : "Klik om het rapport te openen.") : run.error ?? "",
-                    icon: "/favicon.svg",
-                    tag: `test-${run.id}`,
-                });
+                const n = new Notification(
+                    ok
+                        ? `Test klaar: ${host(run.url)}`
+                        : `Test ${run.status}: ${host(run.url)}`,
+                    {
+                        body: ok
+                            ? run.score != null
+                                ? `Score ${run.score}. Klik om het rapport te openen.`
+                                : "Klik om het rapport te openen."
+                            : (run.error ?? ""),
+                        icon: "/favicon.svg",
+                        tag: `test-${run.id}`,
+                    },
+                );
                 n.onclick = () => {
                     window.focus();
                     n.close();
@@ -172,12 +196,26 @@ export default function RunPage(props: Props) {
                         {TYPE[run.type]} · {host(run.url)}
                     </span>
                     <h2>
-                        De test is <em className="r">{run.status === "gestopt" ? "gestopt." : "mislukt."}</em>
+                        De test is{" "}
+                        <em className="r">
+                            {run.status === "gestopt" ? "gestopt." : "mislukt."}
+                        </em>
                     </h2>
                     {run.status === "gestopt" ? (
-                        <p style={{ color: "var(--on-dark-muted)" }}>{run.error} Start hem opnieuw, of pas eerst de instellingen aan.</p>
+                        <p style={{ color: "var(--on-dark-muted)" }}>
+                            {run.error} Start hem opnieuw, of pas eerst de
+                            instellingen aan.
+                        </p>
                     ) : (
-                        <pre style={{ whiteSpace: "pre-wrap", fontSize: ".85rem", margin: 0 }}>{run.error}</pre>
+                        <pre
+                            style={{
+                                whiteSpace: "pre-wrap",
+                                fontSize: ".85rem",
+                                margin: 0,
+                            }}
+                        >
+                            {run.error}
+                        </pre>
                     )}
                     <div>
                         <button
@@ -209,10 +247,24 @@ function Melding() {
     const kan = typeof window !== "undefined" && "Notification" in window;
     const [perm, setPerm] = useState(kan ? Notification.permission : "denied");
     if (!kan) return null;
-    if (perm === "granted") return <span className="rh-melding">Je krijgt een melding als hij klaar is. Laat dit tabblad open.</span>;
-    if (perm === "denied") return <span className="rh-melding">Meldingen staan uit in je browser.</span>;
+    if (perm === "granted")
+        return (
+            <span className="rh-melding">
+                Je krijgt een melding als hij klaar is. Laat dit tabblad open.
+            </span>
+        );
+    if (perm === "denied")
+        return (
+            <span className="rh-melding">
+                Meldingen staan uit in je browser.
+            </span>
+        );
     return (
-        <button type="button" className="rh-stop" onClick={() => Notification.requestPermission().then(setPerm)}>
+        <button
+            type="button"
+            className="rh-stop"
+            onClick={() => Notification.requestPermission().then(setPerm)}
+        >
             Meld mij als hij klaar is
         </button>
     );
@@ -224,10 +276,19 @@ function Stoppen({ id, queued }: { id: number; queued: boolean }) {
 
     return (
         <>
-            <button type="button" className="rh-stop" onClick={() => ref.current?.showModal()}>
+            <button
+                type="button"
+                className="rh-stop"
+                onClick={() => ref.current?.showModal()}
+            >
                 Test stoppen
             </button>
-            <dialog ref={ref} className="modal" aria-labelledby={`stop-${id}`} onClick={(e) => e.target === ref.current && ref.current.close()}>
+            <dialog
+                ref={ref}
+                className="modal"
+                aria-labelledby={`stop-${id}`}
+                onClick={(e) => e.target === ref.current && ref.current.close()}
+            >
                 <h2 id={`stop-${id}`}>Test stoppen?</h2>
                 <p>
                     {queued
@@ -235,14 +296,31 @@ function Stoppen({ id, queued }: { id: number; queued: boolean }) {
                         : "Wat al gemeten is, gaat verloren. Je kunt daarna dezelfde test opnieuw starten, of de instellingen aanpassen."}
                 </p>
                 <div className="modal-actions">
-                    <button type="button" className="btn btn-line" onClick={() => ref.current?.close()} autoFocus>
+                    <button
+                        type="button"
+                        className="btn btn-line"
+                        onClick={() => ref.current?.close()}
+                        autoFocus
+                    >
                         Doorgaan met de test
                     </button>
                     <button
                         type="button"
                         className="btn btn-accent"
                         disabled={busy}
-                        onClick={() => (setBusy(true), router.post(`/tests/${id}/stop`, {}, { onFinish: () => (setBusy(false), ref.current?.close()) }))}
+                        onClick={() => (
+                            setBusy(true),
+                            router.post(
+                                `/tests/${id}/stop`,
+                                {},
+                                {
+                                    onFinish: () => (
+                                        setBusy(false),
+                                        ref.current?.close()
+                                    ),
+                                },
+                            )
+                        )}
                     >
                         {busy ? "Bezig…" : "Ja, stop de test"}
                     </button>
@@ -253,7 +331,13 @@ function Stoppen({ id, queued }: { id: number; queued: boolean }) {
 }
 
 /** Verwijderen via een eigen dialoog (native <dialog>: focus blijft erin, Esc sluit). */
-function Verwijder({ id, className = "btn btn-line btn-sm" }: { id: number; className?: string }) {
+function Verwijder({
+    id,
+    className = "btn btn-line btn-sm",
+}: {
+    id: number;
+    className?: string;
+}) {
     const ref = useRef<HTMLDialogElement>(null);
     const [busy, setBusy] = useState(false);
 
@@ -315,18 +399,54 @@ function Busy({ run, themes }: Props) {
     const withDesign = !!run.design_url;
     // Fase-sleutels van de runner: "meten", "browsers:Safari 3/10:13/20", "ontwerp:pagina 2 van 9".
     const [phase, label] = (run.phase ?? "kiezen").split(":");
-    const [brName, brRow] = [label?.split(" ")[0], Number(label?.split(" ")[1]?.split("/")[0] ?? 0) - 1];
-    const [dAt, dOf] = phase === "ontwerp" && label ? label.match(/\d+/g)!.map(Number) : [0, 0];
+    const [brName, brRow] = [
+        label?.split(" ")[0],
+        Number(label?.split(" ")[1]?.split("/")[0] ?? 0) - 1,
+    ];
+    const [dAt, dOf] =
+        phase === "ontwerp" && label
+            ? label.match(/\d+/g)!.map(Number)
+            : [0, 0];
     const chromeDone = pages.filter((p) => p.state === "klaar").length;
 
     // Stappen in de balk, elk zo breed als hij ongeveer duurt. Niet gekozen = niet in de balk.
     const STEPS = [
-        { k: "prep", n: "Voorbereiden", w: 2, on: true, ph: ["kiezen", "site"] },
-        { k: "chrome", n: "Chrome", w: 3 * Math.max(N, 1), on: true, ph: ["meten"] },
+        {
+            k: "prep",
+            n: "Voorbereiden",
+            w: 2,
+            on: true,
+            ph: ["kiezen", "site"],
+        },
+        {
+            k: "chrome",
+            n: "Chrome",
+            w: 3 * Math.max(N, 1),
+            on: true,
+            ph: ["meten"],
+        },
         // Firefox en Safari: korte controle per pagina, elk ongeveer half zo lang als Chrome.
-        { k: "ff", n: "Firefox", w: 1.5 * Math.max(N, 1), on: withBr, ph: ["browsers:Firefox", "browsers"] },
-        { k: "wk", n: "Safari", w: 1.5 * Math.max(N, 1), on: withBr, ph: ["browsers:Safari"] },
-        { k: "ontwerp", n: "Ontwerp", w: 2 * Math.min(Math.max(N, 1), 12), on: withDesign, ph: ["ontwerp"] },
+        {
+            k: "ff",
+            n: "Firefox",
+            w: 1.5 * Math.max(N, 1),
+            on: withBr,
+            ph: ["browsers:Firefox", "browsers"],
+        },
+        {
+            k: "wk",
+            n: "Safari",
+            w: 1.5 * Math.max(N, 1),
+            on: withBr,
+            ph: ["browsers:Safari"],
+        },
+        {
+            k: "ontwerp",
+            n: "Ontwerp",
+            w: 2 * Math.min(Math.max(N, 1), 12),
+            on: withDesign,
+            ph: ["ontwerp"],
+        },
         { k: "lh", n: "Lighthouse", w: 8, on: withLh, ph: ["lighthouse"] },
         { k: "rapport", n: "Rapport", w: 1, on: true, ph: ["score"] },
     ];
@@ -336,20 +456,33 @@ function Busy({ run, themes }: Props) {
     const cur = queued ? -1 : steps.findIndex((s) => s.ph.includes(phKey));
     // Hoe ver de huidige stap is, van 0 tot 1.
     const within =
-        phase === "site" ? 0.5
-        : phase === "meten" ? chromeDone / Math.max(N, 1)
-        : phase === "browsers" && brName ? brRow / Math.max(N, 1)
-        : phase === "ontwerp" && dOf ? (dAt - 1) / dOf
-        : 0;
+        phase === "site"
+            ? 0.5
+            : phase === "meten"
+              ? chromeDone / Math.max(N, 1)
+              : phase === "browsers" && brName
+                ? brRow / Math.max(N, 1)
+                : phase === "ontwerp" && dOf
+                  ? (dAt - 1) / dOf
+                  : 0;
     const total = steps.reduce((a, s) => a + s.w, 0);
-    const fillOf = (i: number) => (cur < 0 || i > cur ? 0 : i < cur ? 1 : within);
-    const pct = Math.min(99, Math.floor((100 * steps.reduce((a, s, i) => a + s.w * fillOf(i), 0)) / total));
+    const fillOf = (i: number) =>
+        cur < 0 || i > cur ? 0 : i < cur ? 1 : within;
+    const pct = Math.min(
+        99,
+        Math.floor(
+            (100 * steps.reduce((a, s, i) => a + s.w * fillOf(i), 0)) / total,
+        ),
+    );
 
     // Tijd: start = eerste logregel (niet het moment van in de rij zetten). Schatting zodra er genoeg gemeten is.
     const log = run.log ?? [];
     const start = new Date(log[0]?.[0] ?? run.created_at).getTime();
     const mins = Math.max(0, Math.round((Date.now() - start) / 60000));
-    const left = pct >= 8 && mins >= 1 ? Math.max(1, Math.round((mins * (100 - pct)) / pct)) : null;
+    const left =
+        pct >= 8 && mins >= 1
+            ? Math.max(1, Math.round((mins * (100 - pct)) / pct))
+            : null;
 
     // Per pagina een kolom per browser (en ontwerp): klaar, bezig, wacht of n.v.t.
     type Cell = "d" | "b" | "" | "na";
@@ -357,17 +490,43 @@ function Busy({ run, themes }: Props) {
     const cellsOf = (p: (typeof pages)[number], i: number): Cell[] => {
         const after = (k: string) => cur > stepAt(k);
         const now = (k: string) => cur === stepAt(k);
-        const row = (n: number, at: number): Cell => (n < at ? "d" : n === at ? "b" : "");
-        const c: Cell[] = [after("chrome") ? "d" : now("chrome") ? (p.state === "klaar" ? "d" : p.state === "bezig" ? "b" : "") : ""];
+        const row = (n: number, at: number): Cell =>
+            n < at ? "d" : n === at ? "b" : "";
+        const c: Cell[] = [
+            after("chrome")
+                ? "d"
+                : now("chrome")
+                  ? p.state === "klaar"
+                      ? "d"
+                      : p.state === "bezig"
+                        ? "b"
+                        : ""
+                  : "",
+        ];
         if (withBr) {
-            c.push(after("ff") ? "d" : now("ff") && brName ? row(i, brRow) : "");
-            c.push(after("wk") ? "d" : now("wk") && brName ? row(i, brRow) : "");
+            c.push(
+                after("ff") ? "d" : now("ff") && brName ? row(i, brRow) : "",
+            );
+            c.push(
+                after("wk") ? "d" : now("wk") && brName ? row(i, brRow) : "",
+            );
         }
-        if (withDesign) c.push(p.ontwerp === false ? "na" : after("ontwerp") ? "d" : now("ontwerp") && typeof p.ontwerp === "number" ? row(p.ontwerp, dAt - 1) : "");
+        if (withDesign)
+            c.push(
+                p.ontwerp === false
+                    ? "na"
+                    : after("ontwerp")
+                      ? "d"
+                      : now("ontwerp") && typeof p.ontwerp === "number"
+                        ? row(p.ontwerp, dAt - 1)
+                        : "",
+            );
         return c;
     };
     const rows = pages.map(cellsOf);
-    const full = rows.filter((r) => r.every((x) => x === "d" || x === "na")).length;
+    const full = rows.filter((r) =>
+        r.every((x) => x === "d" || x === "na"),
+    ).length;
 
     // De kop: wat de suite op dit moment doet.
     const busyRow = pages.findIndex((p) => p.state === "bezig");
@@ -375,17 +534,36 @@ function Busy({ run, themes }: Props) {
     const [head, sub] = queued
         ? ["In de rij", ""]
         : phase === "kiezen"
-          ? ["Pagina's zoeken op de site", run.type === "volledig" ? "Menu en sitemap lezen" : "Links op de homepage"]
+          ? [
+                "Pagina's zoeken op de site",
+                run.type === "volledig"
+                    ? "Menu en sitemap lezen"
+                    : "Links op de homepage",
+            ]
           : phase === "site"
             ? ["Site-checks", "HTTPS, headers, robots.txt en sitemap"]
             : phase === "meten" && busyRow >= 0
-              ? [`Chrome meet pagina ${busyRow + 1} van ${N}`, `${path(pages[busyRow].url)} · ${run.themes.length === 1 ? "1 thema" : `alle ${run.themes.filter((t) => t !== "ontwerp").length} thema's`}`]
+              ? [
+                    `Chrome meet pagina ${busyRow + 1} van ${N}`,
+                    `${path(pages[busyRow].url)} · ${run.themes.length === 1 ? "1 thema" : `alle ${run.themes.filter((t) => t !== "ontwerp").length} thema's`}`,
+                ]
               : phase === "browsers" && brName && pages[brRow]
-                ? [`${brName} meet pagina ${brRow + 1} van ${N}`, `${path(pages[brRow].url)} · laadt hij, past hij op 375 pixels, geen fouten`]
+                ? [
+                      `${brName} meet pagina ${brRow + 1} van ${N}`,
+                      `${path(pages[brRow].url)} · laadt hij, past hij op 375 pixels, geen fouten`,
+                  ]
                 : phase === "ontwerp" && dOf
-                  ? [`Ontwerp vergelijken, pagina ${dAt} van ${dOf}`, designRow >= 0 ? `${path(pages[designRow].url)} naast het ontwerp` : ""]
+                  ? [
+                        `Ontwerp vergelijken, pagina ${dAt} van ${dOf}`,
+                        designRow >= 0
+                            ? `${path(pages[designRow].url)} naast het ontwerp`
+                            : "",
+                    ]
                   : phase === "lighthouse"
-                    ? ["Lighthouse meet de snelheid", "Eerste pagina, mobiel en desktop"]
+                    ? [
+                          "Lighthouse meet de snelheid",
+                          "Eerste pagina, mobiel en desktop",
+                      ]
                     : phase === "score"
                       ? ["Score optellen en rapport maken", ""]
                       : ["De suite meet", ""];
@@ -395,9 +573,18 @@ function Busy({ run, themes }: Props) {
         const [ph, l] = k.split(":");
         if (ph === "kiezen") return "Pagina's gekozen";
         if (ph === "site") return "Site-checks klaar";
-        if (ph === "meten" && l != null && pages[+l]) return `${path(pages[+l].url)} klaar in Chrome`;
-        if (ph === "browsers" && l) { const [b, r] = l.split(" "); const p = pages[Number(r.split("/")[0]) - 1]; return p ? `${path(p.url)} klaar in ${b}` : null; }
-        if (ph === "ontwerp" && l) { const n = Number(l.match(/\d+/)![0]) - 1; const p = pages.find((x) => x.ontwerp === n); return p ? `${path(p.url)} naast het ontwerp gelegd` : null; }
+        if (ph === "meten" && l != null && pages[+l])
+            return `${path(pages[+l].url)} klaar in Chrome`;
+        if (ph === "browsers" && l) {
+            const [b, r] = l.split(" ");
+            const p = pages[Number(r.split("/")[0]) - 1];
+            return p ? `${path(p.url)} klaar in ${b}` : null;
+        }
+        if (ph === "ontwerp" && l) {
+            const n = Number(l.match(/\d+/)![0]) - 1;
+            const p = pages.find((x) => x.ontwerp === n);
+            return p ? `${path(p.url)} naast het ontwerp gelegd` : null;
+        }
         if (ph === "lighthouse") return "Lighthouse klaar";
         return null;
     };
@@ -407,17 +594,38 @@ function Busy({ run, themes }: Props) {
         .filter((x): x is readonly [string, string] => !!x[1])
         .reverse()
         .slice(0, 5);
-    const cols = ["Chrome", ...(withBr ? ["Firefox", "Safari"] : []), ...(withDesign ? ["Ontwerp"] : [])];
-    const CELL: Record<Cell, string> = { d: "klaar", b: "bezig", "": "wacht", na: "geen ontwerppagina" };
+    const cols = [
+        "Chrome",
+        ...(withBr ? ["Firefox", "Safari"] : []),
+        ...(withDesign ? ["Ontwerp"] : []),
+    ];
+    const CELL: Record<Cell, string> = {
+        d: "klaar",
+        b: "bezig",
+        "": "wacht",
+        na: "geen ontwerppagina",
+    };
 
     return (
         <>
             <div className="doek run-hero">
                 <div className="rh-top">
                     <div className="rh-now">
-                        <span className="kicker" style={{ color: "var(--on-dark-muted)" }}>
-                            {TYPE[run.type]} · {run.voor_url ? `${host(run.voor_url)} → ${host(run.url)}` : host(run.url)} · {themesLabel(run.themes, themes).toLowerCase()}
-                            {run.voor_url && run.status === "bezig" && (pages[0] && host(pages[0].url) === host(run.url) ? " · ronde 2 van 2: na-adres" : " · ronde 1 van 2: voor-adres")}
+                        <span
+                            className="kicker"
+                            style={{ color: "var(--on-dark-muted)" }}
+                        >
+                            {TYPE[run.type]} ·{" "}
+                            {run.voor_url
+                                ? `${host(run.voor_url)} → ${host(run.url)}`
+                                : host(run.url)}{" "}
+                            · {themesLabel(run.themes, themes).toLowerCase()}
+                            {run.voor_url &&
+                                run.status === "bezig" &&
+                                (pages[0] &&
+                                host(pages[0].url) === host(run.url)
+                                    ? " · ronde 2 van 2: na-adres"
+                                    : " · ronde 1 van 2: voor-adres")}
                         </span>
                         <h2>{head}</h2>
                         <p className="rh-sub">{sub}</p>
@@ -426,15 +634,35 @@ function Busy({ run, themes }: Props) {
                                 "Start zodra de vorige test klaar is. Blijft dit staan? Dan draait de wachtrij niet: php artisan queue:work"
                             ) : (
                                 <>
-                                    Stap <b>{cur + 1} van {steps.length}</b> · gestart om {time(new Date(start).toISOString())} ({mins} min geleden) ·{" "}
-                                    {left ? <b>nog ongeveer {left} min</b> : "schatting volgt"}
+                                    Stap{" "}
+                                    <b>
+                                        {cur + 1} van {steps.length}
+                                    </b>{" "}
+                                    · gestart om{" "}
+                                    {time(new Date(start).toISOString())} (
+                                    {mins} min geleden) ·{" "}
+                                    {left ? (
+                                        <b>nog ongeveer {left} min</b>
+                                    ) : (
+                                        "schatting volgt"
+                                    )}
                                 </>
                             )}
                         </p>
                     </div>
-                    <div className="pct" role="progressbar" aria-label="Voortgang" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                    <div
+                        className="pct"
+                        role="progressbar"
+                        aria-label="Voortgang"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={pct}
+                    >
                         <Dots value={pct} px={9} />
-                        <span className="small" style={{ color: "var(--on-dark-muted)" }}>
+                        <span
+                            className="small"
+                            style={{ color: "var(--on-dark-muted)" }}
+                        >
                             procent klaar
                         </span>
                     </div>
@@ -442,15 +670,36 @@ function Busy({ run, themes }: Props) {
                 <div className="rh-steps">
                     {steps.map((s, i) => {
                         const f = fillOf(i);
-                        const st = cur < 0 ? "wait" : i < cur ? "done" : i === cur ? "busy" : "wait";
+                        const st =
+                            cur < 0
+                                ? "wait"
+                                : i < cur
+                                  ? "done"
+                                  : i === cur
+                                    ? "busy"
+                                    : "wait";
                         return (
-                            <div key={s.k} className={"rh-step " + st} style={{ flexGrow: s.w }}>
+                            <div
+                                key={s.k}
+                                className={"rh-step " + st}
+                                style={{ flexGrow: s.w }}
+                            >
                                 <span className="rh-bar">
-                                    <i style={{ width: `${st === "busy" ? Math.max(f * 100, 4) : f * 100}%` }} />
+                                    <i
+                                        style={{
+                                            width: `${st === "busy" ? Math.max(f * 100, 4) : f * 100}%`,
+                                        }}
+                                    />
                                 </span>
                                 <span className="lbl">
                                     {s.n}
-                                    <small>{st === "done" ? "Klaar" : st === "busy" ? "Nu" : "Wacht"}</small>
+                                    <small>
+                                        {st === "done"
+                                            ? "Klaar"
+                                            : st === "busy"
+                                              ? "Nu"
+                                              : "Wacht"}
+                                    </small>
                                 </span>
                             </div>
                         );
@@ -458,7 +707,11 @@ function Busy({ run, themes }: Props) {
                 </div>
                 <div className="rh-foot small">
                     <span>
-                        Je kunt dit scherm sluiten. Het rapport verschijnt hier vanzelf. {skipped.length ? `Overgeslagen: ${skipped.join(", ")}.` : ""}
+                        Je kunt dit scherm sluiten. Het rapport verschijnt hier
+                        vanzelf.{" "}
+                        {skipped.length
+                            ? `Overgeslagen: ${skipped.join(", ")}.`
+                            : ""}
                     </span>
                     {run.mijn && <Melding />}
                     <Stoppen id={run.id} queued={queued} />
@@ -468,7 +721,12 @@ function Busy({ run, themes }: Props) {
             <div className="rh-below">
                 <div className="card rh-card">
                     <h3>
-                        Pagina's <span>{N ? `${full} van ${N} helemaal klaar` : "worden gezocht"}</span>
+                        Pagina's{" "}
+                        <span>
+                            {N
+                                ? `${full} van ${N} helemaal klaar`
+                                : "worden gezocht"}
+                        </span>
                     </h3>
                     <div className="tbl-wrap">
                         <table className="rh-tbl">
@@ -482,20 +740,32 @@ function Busy({ run, themes }: Props) {
                             </thead>
                             <tbody>
                                 {pages.map((p, i) => (
-                                    <tr key={p.url} className={rows[i].includes("b") ? "cur" : ""}>
+                                    <tr
+                                        key={p.url}
+                                        className={
+                                            rows[i].includes("b") ? "cur" : ""
+                                        }
+                                    >
                                         <td className="pg-url" title={p.url}>
                                             {path(p.url)}
                                         </td>
                                         {rows[i].map((x, j) => (
                                             <td key={j}>
-                                                <i className={"mk " + x} role="img" aria-label={`${cols[j]}: ${CELL[x]}`} />
+                                                <i
+                                                    className={"mk " + x}
+                                                    role="img"
+                                                    aria-label={`${cols[j]}: ${CELL[x]}`}
+                                                />
                                             </td>
                                         ))}
                                     </tr>
                                 ))}
                                 {!N && (
                                     <tr>
-                                        <td colSpan={cols.length + 1} className="empty">
+                                        <td
+                                            colSpan={cols.length + 1}
+                                            className="empty"
+                                        >
                                             Pagina's worden gezocht…
                                         </td>
                                     </tr>
@@ -504,10 +774,24 @@ function Busy({ run, themes }: Props) {
                         </table>
                     </div>
                     <div className="rh-legend">
-                        <span><i className="mk d" />Klaar</span>
-                        <span><i className="mk b" />Bezig</span>
-                        <span><i className="mk" />Wacht</span>
-                        {withDesign && <span><i className="mk na" />Geen ontwerppagina</span>}
+                        <span>
+                            <i className="mk d" />
+                            Klaar
+                        </span>
+                        <span>
+                            <i className="mk b" />
+                            Bezig
+                        </span>
+                        <span>
+                            <i className="mk" />
+                            Wacht
+                        </span>
+                        {withDesign && (
+                            <span>
+                                <i className="mk na" />
+                                Geen ontwerppagina
+                            </span>
+                        )}
                     </div>
                 </div>
                 <div className="card rh-card">
@@ -519,7 +803,12 @@ function Busy({ run, themes }: Props) {
                                 <span>{txt}</span>
                             </li>
                         ))}
-                        {!recent.length && <li className="empty">Nog niets. De eerste regel verschijnt zodra een stap klaar is.</li>}
+                        {!recent.length && (
+                            <li className="empty">
+                                Nog niets. De eerste regel verschijnt zodra een
+                                stap klaar is.
+                            </li>
+                        )}
                     </ul>
                 </div>
             </div>
@@ -660,6 +949,22 @@ function Report({
             return acc;
         }, {}),
     );
+    // Score 100: één keer confetti per test per browser.
+    useEffect(() => {
+        if (
+            run.score !== 100 ||
+            matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+            return;
+        const key = `confetti-${run.id}`;
+        try {
+            if (localStorage.getItem(key)) return;
+            localStorage.setItem(key, "1");
+        } catch {
+            return;
+        }
+        confetti();
+    }, [run.id, run.score]);
     const undo = (ids: number[]) =>
         router.delete(`/tests/${run.id}/uitzonderingen/${ids.join(",")}`, {
             preserveScroll: true,
@@ -800,18 +1105,41 @@ function Report({
                 </div>
                 <div className="actions">
                     <span className="seg-links">
-                        <a href={`/tests/${run.id}/rapport.pdf`} title="Volledig rapport, met interne velden">
+                        <a
+                            href={`/tests/${run.id}/rapport.pdf`}
+                            title="Volledig rapport, met interne velden"
+                        >
                             Pdf
                         </a>
-                        <a href={`/tests/${run.id}/rapport.pdf?klant=1`} title="Zonder interne velden, om naar de klant te mailen">
+                        <a
+                            href={`/tests/${run.id}/rapport.pdf?klant=1`}
+                            title="Zonder interne velden, om naar de klant te mailen"
+                        >
                             Klant-pdf
                         </a>
                     </span>
-                    <button className="btn btn-line btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
+                    <button
+                        className="btn btn-line btn-sm"
+                        type="button"
+                        aria-expanded={claude}
+                        onClick={() => setClaude(!claude)}
+                    >
                         Loop door met Claude
                     </button>
                     {/* Hertest: zelfde adres, soort test, thema's en ontwerp. Het nieuwe rapport vergelijkt vanzelf met dit. */}
-                    <button className="btn btn-accent btn-sm" type="button" disabled={again} onClick={() => (setAgain(true), router.post(`/tests/${run.id}/opnieuw`, {}, { onFinish: () => setAgain(false) }))}>
+                    <button
+                        className="btn btn-accent btn-sm"
+                        type="button"
+                        disabled={again}
+                        onClick={() => (
+                            setAgain(true),
+                            router.post(
+                                `/tests/${run.id}/opnieuw`,
+                                {},
+                                { onFinish: () => setAgain(false) },
+                            )
+                        )}
+                    >
                         {again ? "Bezig…" : "Hertest"} <Pijl />
                     </button>
                 </div>
@@ -829,7 +1157,8 @@ function Report({
                             <dt>Gestart</dt>
                             <dd className="num">
                                 {time(run.created_at)}
-                                {run.finished_at && ` · ${Math.max(1, Math.round((+new Date(run.finished_at) - +new Date(run.created_at)) / 60000))} min`}
+                                {run.finished_at &&
+                                    ` · ${Math.max(1, Math.round((+new Date(run.finished_at) - +new Date(run.created_at)) / 60000))} min`}
                             </dd>
                         </div>
                         {run.door && (
@@ -843,8 +1172,17 @@ function Report({
                                 <dt>Ontwerp</dt>
                                 <dd>
                                     {/* Alleen het pad: "studio-plopbol/website/v2", de rest staat in de tooltip. */}
-                                    <a href={run.design_url} target="_blank" rel="noreferrer" title={run.design_url}>
-                                        {path(run.design_url).replace(/\/(index\.html?)?$/, "").replace(/^\//, "") || host(run.design_url)} ↗
+                                    <a
+                                        href={run.design_url}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        title={run.design_url}
+                                    >
+                                        {path(run.design_url)
+                                            .replace(/\/(index\.html?)?$/, "")
+                                            .replace(/^\//, "") ||
+                                            host(run.design_url)}{" "}
+                                        ↗
                                     </a>
                                 </dd>
                             </div>
@@ -863,13 +1201,18 @@ function Report({
                 <div className="claude-panel">
                     <b>Los de werklijst op met Claude</b>
                     <p className="small">
-                        Open Claude Code in de code van deze site en plak dit. Claude leest de werklijst,
-                        past de code aan en vinkt per pagina af wat hij oploste. Na de deploy start hij een
-                        hertest; die bepaalt wat echt is opgelost. Het cijfer verandert Claude nooit.
+                        Open Claude Code in de code van deze site en plak dit.
+                        Claude leest de werklijst, past de code aan en vinkt per
+                        pagina af wat hij oploste. Na de deploy start hij een
+                        hertest; die bepaalt wat echt is opgelost. Het cijfer
+                        verandert Claude nooit.
                     </p>
-                    <Kopieer text={`Haal met de testsuite de werklijst van test ${run.id} (${host(run.url)}) op, los de bevindingen op in deze code en vink af wat je hebt opgelost. Start een hertest als ik zeg dat het live staat.`} />
+                    <Kopieer
+                        text={`Haal met de testsuite de werklijst van test ${run.id} (${host(run.url)}) op, los de bevindingen op in deze code en vink af wat je hebt opgelost. Start een hertest als ik zeg dat het live staat.`}
+                    />
                     <p className="small">
-                        Nog niet gekoppeld? Op de <Link href="/">startpagina</Link> staat hoe.
+                        Nog niet gekoppeld? Op de{" "}
+                        <Link href="/">startpagina</Link> staat hoe.
                     </p>
                 </div>
             )}
@@ -979,7 +1322,8 @@ function Report({
                             : counted.length === 1
                               ? `Alleen ${counted[0].name} getest. `
                               : `Gemiddelde van ${counted.length} thema's, die allemaal even zwaar wegen. `}
-                        {score("ontwerp") != null && "Ontwerp staat er los naast en telt niet mee. "}
+                        {score("ontwerp") != null &&
+                            "Ontwerp staat er los naast en telt niet mee. "}
                         {result.capped
                             ? `${result.blocking} blokkerende fouten, daarom maximaal 69.`
                             : result.blocking
@@ -991,7 +1335,8 @@ function Report({
                 <div className={"a-themes" + (ti.length ? " has-sel" : "")}>
                     {themes.map((t) => {
                         const s = score(t.key);
-                        const isLow = t === low && counted.length > 1 && s! < 100; // bij allemaal 100 is er niets te winnen
+                        const isLow =
+                            t === low && counted.length > 1 && s! < 100; // bij allemaal 100 is er niets te winnen
                         const apart = t.key === "ontwerp";
                         const fs = all.filter(
                             (f) => f.theme === t.key && openF(f),
@@ -1030,7 +1375,11 @@ function Report({
                         return (
                             <button
                                 key={t.key}
-                                className={"ttile" + (isLow ? " low" : "") + (apart ? " apart" : "")}
+                                className={
+                                    "ttile" +
+                                    (isLow ? " low" : "") +
+                                    (apart ? " apart" : "")
+                                }
                                 type="button"
                                 aria-pressed={ti.includes(t.key)}
                                 onClick={() => setTi(toggle(ti, t.key))}
@@ -1038,7 +1387,9 @@ function Report({
                                 {isLow && (
                                     <span className="win">Grootste winst</span>
                                 )}
-                                {apart && <span className="win">Telt niet mee</span>}
+                                {apart && (
+                                    <span className="win">Telt niet mee</span>
+                                )}
                                 <span className="nm">{t.name}</span>
                                 <span className="row">
                                     <Counter
@@ -1054,7 +1405,9 @@ function Report({
                                                       className={"sev " + f.sev}
                                                   />
                                               ))
-                                            : apart ? "Gelijk aan ontwerp" : "In orde"}
+                                            : apart
+                                              ? "Gelijk aan ontwerp"
+                                              : "In orde"}
                                     </span>
                                 </span>
                                 <span className="meter">
@@ -1071,186 +1424,239 @@ function Report({
                     })}
                 </div>
 
-                <div className="card a-work">
+                <div className={"card a-work" + (all.length ? "" : " leeg")}>
                     <div className="work-h">
                         <h2>Werklijst</h2>
-                        <span className="small">
-                            {list.length} bevinding
-                            {list.length === 1 ? "" : "en"}
-                            {open !== list.length
-                                ? ` · ${open} nog te doen`
-                                : ""}
-                            {(() => {
-                                const ps = list.filter(openF).flatMap((f) => f.pages);
-                                const d = ps.filter(isDone).length;
-                                return d ? ` · ${d} van ${ps.length} pagina's afgevinkt` : "";
-                            })()}
-                            {exGroups.length > 0 && (
-                                <>
-                                    {" · "}
-                                    <a href="#uitgezonderd" onClick={openEx}>
-                                        {exGroups.length} uitgezonderd
-                                    </a>
-                                </>
-                            )}
-                            {list.length > 0 && (
-                                <>
-                                    {" · "}
-                                    <a
-                                        href={`/tests/${run.id}/werklijst.csv`}
-                                        download
-                                    >
-                                        Download als CSV
-                                    </a>
-                                </>
-                            )}
-                        </span>
-                    </div>
-                    <div className="wfilters">
-                        <input
-                            type="search"
-                            placeholder="Zoek in bevindingen"
-                            aria-label="Zoek in bevindingen"
-                            autoComplete="off"
-                            value={q}
-                            onChange={(e) => setQ(e.target.value)}
-                        />
-                        <details className="msel">
-                            <summary>
-                                {!ti.length
-                                    ? "Alle thema's"
-                                    : ti.length === 1
-                                      ? name(ti[0])
-                                      : ti.length + " thema's"}
-                            </summary>
-                            <div
-                                className="msel-pop"
-                                role="group"
-                                aria-label="Thema's"
-                            >
-                                {measured.map((t) => (
-                                    <label key={t.key}>
-                                        <input
-                                            type="checkbox"
-                                            checked={ti.includes(t.key)}
-                                            onChange={() =>
-                                                setTi(toggle(ti, t.key))
-                                            }
-                                        />
-                                        <b className="nm">{t.name}</b>
-                                        <span>
-                                            {all.filter(
-                                                (f) =>
-                                                    f.theme === t.key &&
-                                                    openF(f),
-                                            ).length || ""}
-                                        </span>
-                                    </label>
-                                ))}
-                                <label className="msel-all">
-                                    <button
-                                        type="button"
-                                        className="linkbtn"
-                                        onClick={() => setTi([])}
-                                    >
-                                        Alle thema's tonen
-                                    </button>
-                                </label>
-                            </div>
-                        </details>
-                        <div className="seg" role="group" aria-label="Status">
-                            {(["", "nieuw", "open", "opgelost"] as const).map(
-                                (v) => (
-                                    <button
-                                        key={v}
-                                        type="button"
-                                        aria-pressed={st === v}
-                                        onClick={() => setSt(v)}
-                                    >
-                                        {v ? STN[v] : "Alle"}
-                                    </button>
-                                ),
-                            )}
-                        </div>
-                        <div className="sevf" role="group" aria-label="Ernst">
-                            {sevs.map((s) => (
-                                <button
-                                    key={s}
-                                    type="button"
-                                    aria-pressed={sev.includes(s)}
-                                    onClick={() => setSev(toggle(sev, s))}
-                                >
-                                    <i className={"sev " + s} />
-                                    {SEV[s]}{" "}
-                                    <span>
-                                        {
-                                            all.filter(
-                                                (f) => f.sev === s && openF(f),
-                                            ).length
-                                        }
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="active-f">
-                        {active.length ? (
-                            <>
-                                {active.map(([k, l, rm]) => (
-                                    <button
-                                        key={k}
-                                        type="button"
-                                        className="chip-x"
-                                        onClick={rm}
-                                    >
-                                        {l} <span aria-hidden="true">×</span>
-                                    </button>
-                                ))}
-                                <button
-                                    type="button"
-                                    className="linkbtn"
-                                    onClick={clearAll}
-                                >
-                                    Wis alles
-                                </button>
-                            </>
+                        {!all.length ? (
+                            <span className="small">
+                                Niets te doen
+                                {exGroups.length > 0 && (
+                                    <>
+                                        {" · "}
+                                        <a
+                                            href="#uitgezonderd"
+                                            onClick={openEx}
+                                        >
+                                            {exGroups.length} uitgezonderd
+                                        </a>
+                                    </>
+                                )}
+                            </span>
                         ) : (
                             <span className="small">
-                                Gesorteerd op ernst. Klik een thema of een getal
-                                om te filteren.
+                                {list.length} bevinding
+                                {list.length === 1 ? "" : "en"}
+                                {open !== list.length
+                                    ? ` · ${open} nog te doen`
+                                    : ""}
+                                {(() => {
+                                    const ps = list
+                                        .filter(openF)
+                                        .flatMap((f) => f.pages);
+                                    const d = ps.filter(isDone).length;
+                                    return d
+                                        ? ` · ${d} van ${ps.length} pagina's afgevinkt`
+                                        : "";
+                                })()}
+                                {exGroups.length > 0 && (
+                                    <>
+                                        {" · "}
+                                        <a
+                                            href="#uitgezonderd"
+                                            onClick={openEx}
+                                        >
+                                            {exGroups.length} uitgezonderd
+                                        </a>
+                                    </>
+                                )}
+                                {list.length > 0 && (
+                                    <>
+                                        {" · "}
+                                        <a
+                                            href={`/tests/${run.id}/werklijst.csv`}
+                                            download
+                                        >
+                                            Download als CSV
+                                        </a>
+                                    </>
+                                )}
                             </span>
                         )}
                     </div>
-                    <div>
-                        {list.map((f) => (
-                            <FRow
-                                key={f.theme + f.id + f.title + f.st}
-                                f={f}
-                                theme={name(f.theme)}
-                                runId={run.id}
-                                site={host(run.url)}
-                                onExcluded={() =>
-                                    setToast({
-                                        title: f.title,
-                                        key: f.theme + "|" + f.id,
-                                        after: maxId,
-                                    })
-                                }
-                            />
-                        ))}
-                        {!list.length && (
-                            <p className="empty-w">
-                                Geen bevindingen met deze filters.{" "}
-                                <button
-                                    type="button"
-                                    className="linkbtn"
-                                    onClick={clearAll}
+                    {!all.length ? (
+                        <p className="wl-leeg">
+                            <span aria-hidden="true">✓</span> Geen bevindingen:
+                            alles wat we testten is in orde.
+                        </p>
+                    ) : (
+                        <>
+                            <div className="wfilters">
+                                <input
+                                    type="search"
+                                    placeholder="Zoek in bevindingen"
+                                    aria-label="Zoek in bevindingen"
+                                    autoComplete="off"
+                                    value={q}
+                                    onChange={(e) => setQ(e.target.value)}
+                                />
+                                <details className="msel">
+                                    <summary>
+                                        {!ti.length
+                                            ? "Alle thema's"
+                                            : ti.length === 1
+                                              ? name(ti[0])
+                                              : ti.length + " thema's"}
+                                    </summary>
+                                    <div
+                                        className="msel-pop"
+                                        role="group"
+                                        aria-label="Thema's"
+                                    >
+                                        {measured.map((t) => (
+                                            <label key={t.key}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={ti.includes(t.key)}
+                                                    onChange={() =>
+                                                        setTi(toggle(ti, t.key))
+                                                    }
+                                                />
+                                                <b className="nm">{t.name}</b>
+                                                <span>
+                                                    {all.filter(
+                                                        (f) =>
+                                                            f.theme === t.key &&
+                                                            openF(f),
+                                                    ).length || ""}
+                                                </span>
+                                            </label>
+                                        ))}
+                                        <label className="msel-all">
+                                            <button
+                                                type="button"
+                                                className="linkbtn"
+                                                onClick={() => setTi([])}
+                                            >
+                                                Alle thema's tonen
+                                            </button>
+                                        </label>
+                                    </div>
+                                </details>
+                                <div
+                                    className="seg"
+                                    role="group"
+                                    aria-label="Status"
                                 >
-                                    Wis filters
-                                </button>
-                            </p>
-                        )}
-                    </div>
+                                    {(
+                                        [
+                                            "",
+                                            "nieuw",
+                                            "open",
+                                            "opgelost",
+                                        ] as const
+                                    ).map((v) => (
+                                        <button
+                                            key={v}
+                                            type="button"
+                                            aria-pressed={st === v}
+                                            onClick={() => setSt(v)}
+                                        >
+                                            {v ? STN[v] : "Alle"}
+                                        </button>
+                                    ))}
+                                </div>
+                                <div
+                                    className="sevf"
+                                    role="group"
+                                    aria-label="Ernst"
+                                >
+                                    {sevs.map((s) => (
+                                        <button
+                                            key={s}
+                                            type="button"
+                                            aria-pressed={sev.includes(s)}
+                                            onClick={() =>
+                                                setSev(toggle(sev, s))
+                                            }
+                                        >
+                                            <i className={"sev " + s} />
+                                            {SEV[s]}{" "}
+                                            <span>
+                                                {
+                                                    all.filter(
+                                                        (f) =>
+                                                            f.sev === s &&
+                                                            openF(f),
+                                                    ).length
+                                                }
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div className="active-f">
+                                {active.length ? (
+                                    <>
+                                        {active.map(([k, l, rm]) => (
+                                            <button
+                                                key={k}
+                                                type="button"
+                                                className="chip-x"
+                                                onClick={rm}
+                                            >
+                                                {l}{" "}
+                                                <span aria-hidden="true">
+                                                    ×
+                                                </span>
+                                            </button>
+                                        ))}
+                                        <button
+                                            type="button"
+                                            className="linkbtn"
+                                            onClick={clearAll}
+                                        >
+                                            Wis alles
+                                        </button>
+                                    </>
+                                ) : (
+                                    <span className="small">
+                                        Gesorteerd op ernst. Klik een thema of
+                                        een getal om te filteren.
+                                    </span>
+                                )}
+                            </div>
+                            <div>
+                                {list.map((f) => (
+                                    <FRow
+                                        key={f.theme + f.id + f.title + f.st}
+                                        f={f}
+                                        theme={name(f.theme)}
+                                        runId={run.id}
+                                        site={host(run.url)}
+                                        onExcluded={() =>
+                                            setToast({
+                                                title: f.title,
+                                                key: f.theme + "|" + f.id,
+                                                after: maxId,
+                                            })
+                                        }
+                                    />
+                                ))}
+                                {!list.length && (
+                                    <p className="empty-w">
+                                        Geen bevindingen met deze filters.{" "}
+                                        <button
+                                            type="button"
+                                            className="linkbtn"
+                                            onClick={clearAll}
+                                        >
+                                            Wis filters
+                                        </button>
+                                    </p>
+                                )}
+                            </div>
+                        </>
+                    )}
                     {exGroups.length > 0 && (
                         <details className="wl-ex" id="uitgezonderd">
                             <summary>
@@ -1378,30 +1784,35 @@ function Report({
                             </li>
                         </ul>
                     </div>
-                    {(run.noindex || exGroups.length > 0) && <div className="card">
-                        <div className="side-h">
-                            <h3>Telt niet mee</h3>
-                        </div>
-                        {run.noindex && <ul className="note-list">
-                            {(
-                                <li>
-                                    <b>Vindbaar in Google:</b> noindex telt niet
-                                    mee, want deze site hoort niet vindbaar te
-                                    zijn.
-                                </li>
+                    {(run.noindex || exGroups.length > 0) && (
+                        <div className="card">
+                            <div className="side-h">
+                                <h3>Telt niet mee</h3>
+                            </div>
+                            {run.noindex && (
+                                <ul className="note-list">
+                                    {
+                                        <li>
+                                            <b>Vindbaar in Google:</b> noindex
+                                            telt niet mee, want deze site hoort
+                                            niet vindbaar te zijn.
+                                        </li>
+                                    }
+                                </ul>
                             )}
-                        </ul>}
-                        {exGroups.length > 0 && (
-                            <p className="small uitz-link">
-                                <b>Uitgezonderd:</b> {exGroups.length} bevinding
-                                {exGroups.length === 1 ? "" : "en"} op{" "}
-                                {host(run.url)} klopt zo.{" "}
-                                <a href="#uitgezonderd" onClick={openEx}>
-                                    Bekijk in de werklijst
-                                </a>
-                            </p>
-                        )}
-                    </div>}
+                            {exGroups.length > 0 && (
+                                <p className="small uitz-link">
+                                    <b>Uitgezonderd:</b> {exGroups.length}{" "}
+                                    bevinding
+                                    {exGroups.length === 1 ? "" : "en"} op{" "}
+                                    {host(run.url)} klopt zo.{" "}
+                                    <a href="#uitgezonderd" onClick={openEx}>
+                                        Bekijk in de werklijst
+                                    </a>
+                                </p>
+                            )}
+                        </div>
+                    )}
                     <Spelling
                         list={spelling}
                         woorden={woorden}
@@ -1459,8 +1870,14 @@ function Report({
             {run.result?.design && (
                 <p className="skip small">
                     <b>
-                        {run.result.design.pairs} pagina{run.result.design.pairs === 1 ? "" : "'s"} gekoppeld aan het{" "}
-                        <a href={run.result.design.url} target="_blank" rel="noreferrer">
+                        {run.result.design.pairs} pagina
+                        {run.result.design.pairs === 1 ? "" : "'s"} gekoppeld
+                        aan het{" "}
+                        <a
+                            href={run.result.design.url}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
                             ontwerp
                         </a>
                         .
@@ -1475,10 +1892,12 @@ function Report({
                 <details className="wl-ex skip">
                     <summary>
                         <b>
-                            {run.pages?.length} van {run.result.found} pagina's getest.
+                            {run.pages?.length} van {run.result.found} pagina's
+                            getest.
                         </b>{" "}
-                        De keuze is gespreid: eerst het menu, dan uit elk deel van de sitemap een paar. Een fout in een
-                        sjabloon zie je op één pagina al.
+                        De keuze is gespreid: eerst het menu, dan uit elk deel
+                        van de sitemap een paar. Een fout in een sjabloon zie je
+                        op één pagina al.
                     </summary>
                     <ul className="skip-list">
                         {run.result.skipped.map((u) => (
@@ -1829,7 +2248,9 @@ function FRow({
     const notFixed = f.pages.filter((p) => p.vink?.oud).length;
     // Lijst in de uitleg (bijv. kapotte links): de eerste regels meteen tonen, niet pas na een klik.
     const list =
-        f.pages.length === 1 && first?.includes("\n") ? first.split("\n") : null;
+        f.pages.length === 1 && first?.includes("\n")
+            ? first.split("\n")
+            : null;
     const [ex, setEx] = useState(false);
     const [scope, setScope] = useState<"hier" | "alles">("hier");
     const [reden, setReden] = useState("");
@@ -1853,7 +2274,13 @@ function FRow({
         );
 
     return (
-        <div className={"frow " + f.st + (done === f.pages.length && f.st !== "opgelost" ? " done" : "")}>
+        <div
+            className={
+                "frow " +
+                f.st +
+                (done === f.pages.length && f.st !== "opgelost" ? " done" : "")
+            }
+        >
             <span className={"stripe " + f.sev} />
             <div className="fbody">
                 <b>{f.title}</b>
@@ -1863,9 +2290,20 @@ function FRow({
                         ? ` · ${first.split("\n")[0].slice(0, 90)}`
                         : ""}
                     {done > 0 && f.st !== "opgelost" && (
-                        <span className="f-done"> · {done === f.pages.length ? "Afgevinkt" : `${done} van ${f.pages.length} afgevinkt`}</span>
+                        <span className="f-done">
+                            {" "}
+                            ·{" "}
+                            {done === f.pages.length
+                                ? "Afgevinkt"
+                                : `${done} van ${f.pages.length} afgevinkt`}
+                        </span>
                     )}
-                    {notFixed > 0 && f.st !== "opgelost" && <span className="f-notfixed"> · {notFixed} afgevinkt maar nog niet opgelost</span>}
+                    {notFixed > 0 && f.st !== "opgelost" && (
+                        <span className="f-notfixed">
+                            {" "}
+                            · {notFixed} afgevinkt maar nog niet opgelost
+                        </span>
+                    )}
                 </span>
                 {list && (
                     <code className="f-list">
@@ -1905,34 +2343,34 @@ function FRow({
                             meer in de werklijst, ook niet bij volgende tests.
                         </span>
                         {!f.site && (
-                        <div
-                            className="f-ex-scope"
-                            role="radiogroup"
-                            aria-label="Waar geldt dit?"
-                        >
-                            <label>
-                                <input
-                                    type="radio"
-                                    name={`sc-${f.theme}-${f.id}`}
-                                    checked={scope === "hier"}
-                                    onChange={() => setScope("hier")}
-                                />
-                                <span>
-                                    {paths.length === 1
-                                        ? `Alleen op ${paths[0]}`
-                                        : `Op deze ${paths.length} pagina's`}
-                                </span>
-                            </label>
-                            <label>
-                                <input
-                                    type="radio"
-                                    name={`sc-${f.theme}-${f.id}`}
-                                    checked={scope === "alles"}
-                                    onChange={() => setScope("alles")}
-                                />
-                                <span>Op alle pagina's van {site}</span>
-                            </label>
-                        </div>
+                            <div
+                                className="f-ex-scope"
+                                role="radiogroup"
+                                aria-label="Waar geldt dit?"
+                            >
+                                <label>
+                                    <input
+                                        type="radio"
+                                        name={`sc-${f.theme}-${f.id}`}
+                                        checked={scope === "hier"}
+                                        onChange={() => setScope("hier")}
+                                    />
+                                    <span>
+                                        {paths.length === 1
+                                            ? `Alleen op ${paths[0]}`
+                                            : `Op deze ${paths.length} pagina's`}
+                                    </span>
+                                </label>
+                                <label>
+                                    <input
+                                        type="radio"
+                                        name={`sc-${f.theme}-${f.id}`}
+                                        checked={scope === "alles"}
+                                        onChange={() => setScope("alles")}
+                                    />
+                                    <span>Op alle pagina's van {site}</span>
+                                </label>
+                            </div>
                         )}
                         <input
                             type="text"
@@ -1976,7 +2414,11 @@ function FRow({
 function FixPanel({ f, runId }: { f: Finding; runId: number }) {
     const [all, setAll] = useState(false);
     const vink = (urls: (string | null)[], aan: boolean) =>
-        router.post(`/tests/${runId}/afvinken`, { theme: f.theme, check_id: f.id, paths: urls, aan }, { preserveScroll: true, preserveState: true });
+        router.post(
+            `/tests/${runId}/afvinken`,
+            { theme: f.theme, check_id: f.id, paths: urls, aan },
+            { preserveScroll: true, preserveState: true },
+        );
     const allDone = f.pages.every(isDone);
     const MAX = 6;
     const shown = all ? f.pages : f.pages.slice(0, MAX);
@@ -1986,8 +2428,14 @@ function FixPanel({ f, runId }: { f: Finding; runId: number }) {
                 <div className="fix-how">
                     <span className="fix-lbl">Oplossing</span>
                     {f.fix.startsWith("http") ? (
-                        <a className="fix-ext" href={f.fix} target="_blank" rel="noreferrer">
-                            Uitleg en oplossing bij Deque (axe) <span aria-hidden="true">↗</span>
+                        <a
+                            className="fix-ext"
+                            href={f.fix}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            Uitleg en oplossing bij Deque (axe){" "}
+                            <span aria-hidden="true">↗</span>
                         </a>
                     ) : (
                         <p>{f.fix}</p>
@@ -1997,22 +2445,57 @@ function FixPanel({ f, runId }: { f: Finding; runId: number }) {
             <div className="fix-where">
                 <div className="fix-where-h">
                     <span className="fix-lbl">
-                        {f.site ? "Op de hele site" : f.pages.length === 1 ? "Op deze pagina" : `Op deze ${f.pages.length} pagina's`}
+                        {f.site
+                            ? "Op de hele site"
+                            : f.pages.length === 1
+                              ? "Op deze pagina"
+                              : `Op deze ${f.pages.length} pagina's`}
                     </span>
                     {f.pages.length > 1 && (
-                        <button type="button" className="linkbtn" onClick={() => vink(f.pages.map((p) => p.url), !allDone)}>
-                            {allDone ? "Alles weer openzetten" : "Alles afvinken"}
+                        <button
+                            type="button"
+                            className="linkbtn"
+                            onClick={() =>
+                                vink(
+                                    f.pages.map((p) => p.url),
+                                    !allDone,
+                                )
+                            }
+                        >
+                            {allDone
+                                ? "Alles weer openzetten"
+                                : "Alles afvinken"}
                         </button>
                     )}
                 </div>
                 <ul className="fix-pages">
                     {shown.map((p, i) => (
                         <li key={i} className={isDone(p) ? "is-done" : ""}>
-                            <label className="fix-tick" title={p.vink && !p.vink.oud ? `Afgevinkt${p.vink.door ? " door " + p.vink.door : ""} op ${longDay(p.vink.op)}` : "Afvinken als gedaan"}>
-                                <input type="checkbox" checked={isDone(p)} onChange={(e) => vink([p.url], e.target.checked)} aria-label={`${p.url ? path(p.url) : "Hele site"} afgevinkt`} />
+                            <label
+                                className="fix-tick"
+                                title={
+                                    p.vink && !p.vink.oud
+                                        ? `Afgevinkt${p.vink.door ? " door " + p.vink.door : ""} op ${longDay(p.vink.op)}`
+                                        : "Afvinken als gedaan"
+                                }
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={isDone(p)}
+                                    onChange={(e) =>
+                                        vink([p.url], e.target.checked)
+                                    }
+                                    aria-label={`${p.url ? path(p.url) : "Hele site"} afgevinkt`}
+                                />
                             </label>
                             {p.url ? (
-                                <a className="fix-path" href={p.url} target="_blank" rel="noreferrer" title={p.url}>
+                                <a
+                                    className="fix-path"
+                                    href={p.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    title={p.url}
+                                >
                                     {path(p.url)}
                                 </a>
                             ) : (
@@ -2022,7 +2505,13 @@ function FixPanel({ f, runId }: { f: Finding; runId: number }) {
                                 {p.detail && <Detail text={p.detail} />}
                                 {p.vink?.oud && (
                                     <span className="fix-notfixed">
-                                        Afgevinkt{p.vink.door ? ` door ${p.vink.door}` : ""} op {longDay(p.vink.op)}, maar deze test vond het nog. Vink opnieuw af als het nu echt is opgelost.
+                                        Afgevinkt
+                                        {p.vink.door
+                                            ? ` door ${p.vink.door}`
+                                            : ""}{" "}
+                                        op {longDay(p.vink.op)}, maar deze test
+                                        vond het nog. Vink opnieuw af als het nu
+                                        echt is opgelost.
                                     </span>
                                 )}
                             </div>
@@ -2030,8 +2519,14 @@ function FixPanel({ f, runId }: { f: Finding; runId: number }) {
                     ))}
                 </ul>
                 {f.pages.length > MAX && (
-                    <button type="button" className="linkbtn fix-more" onClick={() => setAll(!all)}>
-                        {all ? "Minder tonen" : `Toon alle ${f.pages.length} pagina's`}
+                    <button
+                        type="button"
+                        className="linkbtn fix-more"
+                        onClick={() => setAll(!all)}
+                    >
+                        {all
+                            ? "Minder tonen"
+                            : `Toon alle ${f.pages.length} pagina's`}
                     </button>
                 )}
             </div>
@@ -2042,13 +2537,21 @@ function FixPanel({ f, runId }: { f: Finding; runId: number }) {
 /** Wat de suite zag. '6 ontbreken: "a", "b"' wordt een telling met losse labels, meerdere regels een lijst, de rest gewone tekst. */
 function Detail({ text }: { text: string }) {
     // Ontwerp tegen site per schermbreedte: "375: ontwerp 500, site 700".
-    const cmp = text.split("\n").map((l) => l.match(/^(\d+): ontwerp (.+), site (.+)$/));
+    const cmp = text
+        .split("\n")
+        .map((l) => l.match(/^(\d+): ontwerp (.+), site (.+)$/));
     if (cmp.every(Boolean))
         return (
             <div className="fix-detail fix-cmp">
                 {cmp.map((c) => (
                     <span key={c![1]}>
-                        <i>{c![1]} px</i> <span>Ontwerp <b>{c![2]}</b></span> <span>Site <b>{c![3]}</b></span>
+                        <i>{c![1]} px</i>{" "}
+                        <span>
+                            Ontwerp <b>{c![2]}</b>
+                        </span>{" "}
+                        <span>
+                            Site <b>{c![3]}</b>
+                        </span>
                     </span>
                 ))}
             </div>
@@ -2066,16 +2569,21 @@ function Detail({ text }: { text: string }) {
                             {t}
                         </span>
                     ))}
-                    {more > 0 && <span className="fix-chip more">+ nog {more}</span>}
+                    {more > 0 && (
+                        <span className="fix-chip more">+ nog {more}</span>
+                    )}
                 </span>
             </div>
         );
     if (text.includes("\n"))
         return (
             <ul className="fix-detail fix-lines">
-                {text.split("\n").filter(Boolean).map((l, i) => (
-                    <li key={i}>{l}</li>
-                ))}
+                {text
+                    .split("\n")
+                    .filter(Boolean)
+                    .map((l, i) => (
+                        <li key={i}>{l}</li>
+                    ))}
             </ul>
         );
     return <span className="fix-detail">{text}</span>;
@@ -2141,14 +2649,20 @@ function Spelling({
                             </p>
                             <span className="fwhere">
                                 {/* #:~:text= laat de browser naar het woord scrollen en het markeren. */}
-                                {[...new Set(s.pages.map((p) => p.url))].map((u, i) => (
-                                    <span key={u}>
-                                        {i > 0 && ", "}
-                                        <a href={`${u}#:~:text=${encodeURIComponent(s.word)}`} target="_blank" rel="noreferrer">
-                                            {path(u)}
-                                        </a>
-                                    </span>
-                                ))}
+                                {[...new Set(s.pages.map((p) => p.url))].map(
+                                    (u, i) => (
+                                        <span key={u}>
+                                            {i > 0 && ", "}
+                                            <a
+                                                href={`${u}#:~:text=${encodeURIComponent(s.word)}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                            >
+                                                {path(u)}
+                                            </a>
+                                        </span>
+                                    ),
+                                )}
                             </span>
                         </li>
                     ))}
@@ -2187,4 +2701,47 @@ function Spelling({
             )}
         </div>
     );
+}
+
+/** ponytail: eigen confetti (canvas, ±3 s) in plaats van een pakket. */
+function confetti() {
+    const c = document.createElement("canvas");
+    c.setAttribute("aria-hidden", "true");
+    c.style.cssText =
+        "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50";
+    document.body.append(c);
+    const x = c.getContext("2d")!;
+    const w = (c.width = innerWidth),
+        h = (c.height = innerHeight);
+    const kleur = ["#e9513a", "#141210", "#f2e8df", "#c9a227", "#2f7a4f"];
+    const p = Array.from({ length: 160 }, () => ({
+        x: w / 2 + (Math.random() - 0.5) * w * 0.3,
+        y: h * 0.35,
+        vx: (Math.random() - 0.5) * 18,
+        vy: -Math.random() * 16 - 4,
+        r: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3,
+        s: 6 + Math.random() * 6,
+        k: kleur[(Math.random() * kleur.length) | 0],
+    }));
+    const t0 = performance.now();
+    const stap = (t: number) => {
+        x.clearRect(0, 0, w, h);
+        for (const d of p) {
+            d.vy += 0.45;
+            d.vx *= 0.99;
+            d.x += d.vx;
+            d.y += d.vy;
+            d.r += d.vr;
+            x.save();
+            x.translate(d.x, d.y);
+            x.rotate(d.r);
+            x.fillStyle = d.k;
+            x.fillRect(-d.s / 2, -d.s / 4, d.s, d.s / 2);
+            x.restore();
+        }
+        if (t - t0 < 3500) requestAnimationFrame(stap);
+        else c.remove();
+    };
+    requestAnimationFrame(stap);
 }
