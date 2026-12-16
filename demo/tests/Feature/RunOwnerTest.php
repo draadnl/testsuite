@@ -15,6 +15,21 @@ it('onthoudt wie een test start', function () {
     Queue::assertPushed(RunTest::class);
 });
 
+// Aikido "file inclusion" op runner/cli.mjs writeFile: het pad (outDir) moet uit runs/{id} komen, nooit uit het request.
+it('laat het request het opslagpad van de screenshots niet bepalen', function () {
+    Queue::fake();
+    $this->actingAs(User::factory()->create())->post('/tests', [
+        'url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'],
+        'id' => '../../../etc', 'outDir' => '/tmp/evil', 'extra' => '../../.env',
+    ])->assertRedirect();
+
+    $run = Run::sole();
+    expect($run->id)->toBeInt()
+        ->and($run->getAttributes())->not->toHaveKey('outDir')
+        ->and($run->getAttributes())->not->toHaveKey('outdir');
+    Queue::assertPushed(RunTest::class, fn ($job) => $job->run->id === $run->id);
+});
+
 it('verwijdert een test met zijn screenshots, maar niet terwijl hij loopt', function () {
     Storage::fake('local');
     $this->actingAs(User::factory()->create());
