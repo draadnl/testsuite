@@ -631,7 +631,9 @@ function Report({
     const name = (k: string) => themes.find((t) => t.key === k)?.name ?? k;
     const score = (k: string) => result.themes[k];
     const measured = themes.filter((t) => score(t.key) != null);
-    const low = [...measured].sort((a, b) => score(a.key)! - score(b.key)!)[0];
+    // Ontwerp staat los naast het cijfer: geen "grootste winst", niet in het gemiddelde.
+    const counted = measured.filter((t) => t.key !== "ontwerp");
+    const low = [...counted].sort((a, b) => score(a.key)! - score(b.key)!)[0];
     const all = [...result.findings].sort(
         (a, b) =>
             +(a.st === "opgelost") - +(b.st === "opgelost") ||
@@ -876,9 +878,10 @@ function Report({
                     <p className="a-note">
                         {!complete
                             ? ""
-                            : run.themes.length === 1
-                              ? `Alleen ${name(run.themes[0])} getest; voor een totaalcijfer kies je alle thema's. `
-                              : `Gemiddelde van ${measured.length} thema's, die allemaal even zwaar wegen. `}
+                            : counted.length === 1
+                              ? `Alleen ${counted[0].name} getest. `
+                              : `Gemiddelde van ${counted.length} thema's, die allemaal even zwaar wegen. `}
+                        {score("ontwerp") != null && "Ontwerp staat er los naast en telt niet mee. "}
                         {result.capped
                             ? `${result.blocking} blokkerende fouten, daarom maximaal 69.`
                             : result.blocking
@@ -890,7 +893,8 @@ function Report({
                 <div className={"a-themes" + (ti.length ? " has-sel" : "")}>
                     {themes.map((t) => {
                         const s = score(t.key);
-                        const isLow = t === low && measured.length > 1;
+                        const isLow = t === low && counted.length > 1 && s! < 100; // bij allemaal 100 is er niets te winnen
+                        const apart = t.key === "ontwerp";
                         const fs = all.filter(
                             (f) => f.theme === t.key && openF(f),
                         );
@@ -928,7 +932,7 @@ function Report({
                         return (
                             <button
                                 key={t.key}
-                                className={"ttile" + (isLow ? " low" : "")}
+                                className={"ttile" + (isLow ? " low" : "") + (apart ? " apart" : "")}
                                 type="button"
                                 aria-pressed={ti.includes(t.key)}
                                 onClick={() => setTi(toggle(ti, t.key))}
@@ -936,6 +940,7 @@ function Report({
                                 {isLow && (
                                     <span className="win">Grootste winst</span>
                                 )}
+                                {apart && <span className="win">Telt niet mee</span>}
                                 <span className="nm">{t.name}</span>
                                 <span className="row">
                                     <Counter
@@ -951,7 +956,7 @@ function Report({
                                                       className={"sev " + f.sev}
                                                   />
                                               ))
-                                            : "In orde"}
+                                            : apart ? "Gelijk aan ontwerp" : "In orde"}
                                     </span>
                                 </span>
                                 <span className="meter">
