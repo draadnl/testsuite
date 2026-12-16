@@ -15,18 +15,19 @@ class RunTest implements ShouldQueue
 {
     use Queueable;
 
-    public int $timeout = 600;
+    // Steekproef en losse pagina's: 10 pagina's in Chrome, Firefox en Safari plus Lighthouse, ±10 min op de server.
+    public int $timeout = 1200;
 
     public int $tries = 1;
 
     public function __construct(public Run $run)
     {
-        // Volledige scan: tot 50 pagina's à ±15 s. DB_QUEUE_RETRY_AFTER moet hierboven liggen.
+        // Volledige scan: tot 50 pagina's à ±45 s (drie browsers). DB_QUEUE_RETRY_AFTER (3700) moet hierboven liggen.
         if ($run->type === 'volledig') {
             $this->timeout = 3600;
         }
         if ($run->type === 'voorna') {
-            $this->timeout = 1500; // twee steekproeven achter elkaar
+            $this->timeout = 2400; // twee steekproeven achter elkaar
         }
     }
 
@@ -117,6 +118,10 @@ class RunTest implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
-        $this->run->update(['status' => 'mislukt', 'phase' => null, 'error' => mb_substr($e?->getMessage() ?? 'Onbekende fout', 0, 1000)]);
+        // Time-out in gewone taal; andere fouten zoals ze zijn (handig om te debuggen).
+        $msg = $e instanceof \Illuminate\Process\Exceptions\ProcessTimedOutException || $e instanceof \Illuminate\Queue\TimeoutExceededException
+            ? 'De test duurde langer dan '.round($this->timeout / 60).' minuten en is afgebroken. Probeer het opnieuw, of kies minder thema\'s.'
+            : ($e?->getMessage() ?? 'Onbekende fout');
+        $this->run->update(['status' => 'mislukt', 'phase' => null, 'error' => mb_substr($msg, 0, 1000)]);
     }
 }

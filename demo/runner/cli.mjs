@@ -18,6 +18,13 @@ const TRACKERS = ['google-analytics.com', 'googletagmanager.com', 'doubleclick.n
 const AI_BOTS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot'];
 const UA = 'DraadTestsuite/0.1 (+https://test.draad.nl)';
 
+// Wacht tot de pagina rustig is: lettertypen geladen en 0,5 s geen netwerkverkeer, hooguit 2,5 s.
+// Nette sites zijn zo na een paar tienden klaar; sites die "minder beweging" negeren krijgen de volle tijd.
+const settle = (p) => Promise.race([
+  Promise.all([p.waitForLoadState('networkidle').catch(() => {}), p.evaluate(() => document.fonts?.ready.then(() => {})).catch(() => {})]),
+  p.waitForTimeout(2500),
+]);
+
 async function get(url, opts = {}) {
   try {
     const r = await fetch(url, { redirect: opts.redirect ?? 'follow', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15000), method: opts.method ?? 'GET' });
@@ -330,7 +337,7 @@ try {
     p.on('pageerror', () => chromeErr.add(url));
     await p.setViewportSize({ width: 1440, height: 900 });
     let resp;
-    try { resp = await p.goto(url, { waitUntil: 'load', timeout: 45000 }); await p.waitForTimeout(2500); } // ponytail: vaste wachttijd voor intro-animaties; later per site instelbaar
+    try { resp = await p.goto(url, { waitUntil: 'load', timeout: 45000 }); await settle(p); }
     catch (e) { add('werking', 'load', 'Pagina laadt', 'kritiek', false, url, String(e.message).slice(0, 200), 'Controleer of de pagina bereikbaar is.'); await p.close(); continue; }
     const status = resp?.status() ?? 0;
     const shot = `p${i}`;
@@ -423,7 +430,7 @@ try {
         try {
           await p.setViewportSize({ width: 1440, height: 900 });
           const r = await p.goto(out.url, { waitUntil: 'load', timeout: 45000 });
-          await p.waitForTimeout(2500);
+          await settle(p);
           const st = r?.status() ?? 0;
           if (st >= 400 && out.status < 400) prob.push(`Status ${st}, in Chrome ${out.status}`);
           await capture(p, `${input.outDir}/${out.shot}-${key}-1440.jpg`);
