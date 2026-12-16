@@ -49,7 +49,8 @@ class StudioLoginController extends Controller
         ])->throw()->json('access_token');
 
         $me = Http::withToken($token)->acceptJson()->get($studio.'/api/cms/medewerker')->throw()->json();
-        abort_unless(! empty($me['email']), 403);
+        // Alleen Draad-medewerkers. Studio laat ook klanten inloggen (klantportaal); die horen hier niet.
+        abort_unless(str_ends_with(strtolower((string) ($me['email'] ?? '')), '@draad.nu'), 403, 'Alleen voor medewerkers van Draad.');
 
         // ponytail: wachtwoord willekeurig; inloggen kan alleen via Studio.
         $user = User::firstOrCreate(['email' => $me['email']], ['name' => $me['name'] ?? $me['email'], 'password' => Str::random(40)]);

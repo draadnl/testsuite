@@ -80,3 +80,15 @@ it('zet een test die een kwartier niets meldt op mislukt', function () {
     expect($run->fresh()->status)->toBe('mislukt')->and($run->fresh()->error)->toContain('onderbroken')
         ->and($vers->fresh()->status)->toBe('bezig');
 });
+
+it('test geen interne adressen en laat niemand binnen met een wachtwoord', function () {
+    $user = User::factory()->create(['password' => 'geheim-wachtwoord-123']);
+    $this->post('/login', ['email' => $user->email, 'password' => 'geheim-wachtwoord-123']);
+    $this->assertGuest();
+
+    $this->actingAs($user);
+    foreach (['http://127.0.0.1:8080', 'http://169.254.169.254/latest/meta-data', 'http://10.0.0.5', 'http://localhost'] as $url) {
+        $this->post('/tests', ['url' => $url, 'type' => 'pagina', 'themes' => ['werking']])->assertSessionHasErrors('url');
+    }
+    expect(Run::count())->toBe(0);
+});

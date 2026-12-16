@@ -46,14 +46,33 @@ class Run extends Model
         }
     }
 
+    /**
+     * Alleen sites op internet: geen localhost, 10.x, 192.168.x of 169.254.x (metadata van de server).
+     * Anders laat de testsuite zien wat er binnen de server of het netwerk draait. Lokaal mag het wel.
+     * ponytail: een doorverwijzing van een openbare site naar een intern adres vangt dit niet af.
+     */
+    public static function openbaar(string $attr, mixed $url, \Closure $fail): void
+    {
+        $host = trim((string) parse_url((string) $url, PHP_URL_HOST), '[]');
+        if (app()->isLocal() || $host === '') {
+            return;
+        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+        if (! $ips) {
+            $fail('Dit adres bestaat niet (geen DNS).');
+        } elseif (array_filter($ips, fn ($ip) => ! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE))) {
+            $fail('Alleen sites op internet; interne adressen test de suite niet.');
+        }
+    }
+
     /** Regels voor een nieuwe test (startformulier en MCP). */
     public static function rules(): array
     {
         return [
-            'url' => ['required', 'url:http,https', 'max:500'],
+            'url' => ['required', 'url:http,https', 'max:500', self::openbaar(...)],
             'type' => ['required', Rule::in(['pagina', 'steekproef', 'volledig', 'voorna'])],
-            'design_url' => ['nullable', 'url:http,https', 'max:500'],
-            'url2' => ['exclude_unless:type,voorna', 'required', 'url:http,https', 'max:500', 'different:url'],
+            'design_url' => ['nullable', 'url:http,https', 'max:500', self::openbaar(...)],
+            'url2' => ['exclude_unless:type,voorna', 'required', 'url:http,https', 'max:500', 'different:url', self::openbaar(...)],
             'themes' => ['required', 'array', 'min:1'],
             'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART))],
             'noindex' => ['boolean'],

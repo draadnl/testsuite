@@ -48,7 +48,9 @@ class RunTest implements ShouldQueue
             'noindex' => $run->noindex,
             'design' => $run->design_url,
             // Opent previews achter het klantwachtwoord van Studio; de runner stuurt hem alleen naar Studio.
-            'designToken' => config('services.studio.preview_token'),
+            // Alleen als het ontwerp echt op Studio staat: een ander adres krijgt de code nooit.
+            'designToken' => $run->design_url && parse_url($run->design_url, PHP_URL_HOST) === parse_url((string) config('services.studio.url'), PHP_URL_HOST)
+                ? config('services.studio.preview_token') : null,
             'outDir' => Storage::disk('local')->path("runs/{$run->id}"),
         ];
 

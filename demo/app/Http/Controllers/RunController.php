@@ -167,7 +167,9 @@ class RunController extends Controller
             fputcsv($out, ['Ernst', 'Thema', 'Bevinding', 'Pagina', 'Details', 'Oplossing', 'Klaar'], ';');
             foreach ($findings as $f) {
                 foreach ($f['pages'] ?: [['url' => null, 'detail' => null]] as $p) {
-                    fputcsv($out, [$f['sev'], $themes[$f['theme']] ?? $f['theme'], $f['title'], $p['url'] ?? '', $p['detail'] ?? '', $f['fix'] ?? '', ''], ';');
+                    // Tekst van de geteste site kan met = of + beginnen; Excel voert dat anders uit als formule.
+                    $cel = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : (string) $v;
+                    fputcsv($out, array_map($cel, [$f['sev'], $themes[$f['theme']] ?? $f['theme'], $f['title'], $p['url'] ?? '', $p['detail'] ?? '', $f['fix'] ?? '', '']), ';');
                 }
             }
             fclose($out);

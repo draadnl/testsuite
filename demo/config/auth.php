@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // Ingelogd blijven: 30 dagen (standaard ruim een jaar). Wie vertrekt, raakt zo vanzelf de toegang kwijt.
+            'remember' => 60 * 24 * 30,
         ],
 
         // Koppeling met Claude (/mcp): OAuth-sleutel van een medewerker.

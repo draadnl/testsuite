@@ -41,6 +41,8 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+        // Inloggen kan alleen via Studio; de wachtwoord-login van Fortify laat niemand binnen.
+        Fortify::authenticateUsing(fn () => null);
     }
 
     /**
