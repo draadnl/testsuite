@@ -81,11 +81,16 @@ class RunTest implements ShouldQueue
         $buffer = '';
         $done = null;
         $error = null;
-        $handle = function (array $e) use ($run, &$done, &$error) {
+        // Logregel: [tijd, stap]. De eerste blijft staan (starttijd), verder de laatste tien.
+        $log = fn (string $k) => ['log' => [...array_slice($run->log ?? [], 0, 1), ...array_slice(array_slice($run->log ?? [], 1), -10), [now()->toIso8601String(), $k]]];
+        $handle = function (array $e) use ($run, &$done, &$error, $log) {
             match ($e['ev']) {
-                'phase' => $run->update(['phase' => $e['key']]),
+                'phase' => $run->update(['phase' => $e['key'], ...$log($e['key'])]),
+                // Welke pagina's een ontwerppagina hebben, en in welke volgorde ze vergeleken worden.
+                'design' => $run->update(['pages' => collect($run->pages)->map(fn ($p, $i) => [...$p, 'ontwerp' => ($n = array_search($i, $e['rows'], true)) === false ? false : $n])->all()]),
                 'pages' => $run->update(['pages' => array_map(fn ($u) => ['url' => $u, 'state' => 'wacht'], $e['pages'])]),
                 'page' => $run->update([
+                    ...$log('meten:'.$e['i']),
                     'pages' => collect($run->pages)->map(fn ($p, $i) => [...$p, 'state' => $i < $e['i'] ? 'klaar' : ($i === $e['i'] ? 'bezig' : 'wacht')])->all(),
                 ]),
                 'done' => $done = $e,

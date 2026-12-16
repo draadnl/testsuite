@@ -528,6 +528,7 @@ try {
       }
       const heads = (p) => p.$$eval('h1, h2, h3', (hs) => hs.filter((h) => h.offsetWidth > 0).map((h) => h.innerText.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim()).filter(Boolean));
       const SEVS = { font: 'hoog', color: 'middel', size: 'middel', bg: 'middel', weight: 'middel', lh: 'laag', radius: 'laag', pad: 'laag' };
+      emit({ ev: 'design', rows: pairs.slice(0, 12).map((x) => pages.indexOf(pageOut[x.i].url)) });
       for (const [n, { i, dUrl }] of pairs.slice(0, 12).entries()) {
         emit({ ev: 'phase', key: `ontwerp:pagina ${n + 1} van ${Math.min(pairs.length, 12)}` });
         const out = pageOut[i], st = {};

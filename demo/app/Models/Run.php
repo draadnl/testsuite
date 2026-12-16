@@ -14,6 +14,7 @@ class Run extends Model
         return [
             'themes' => 'array',
             'pages' => 'array',
+            'log' => 'array',
             'extra' => 'array',
             'noindex' => 'boolean',
             'result' => 'array',

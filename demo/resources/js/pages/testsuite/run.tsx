@@ -60,7 +60,8 @@ type Run = {
     status: "wachtrij" | "bezig" | "klaar" | "mislukt";
     phase: string | null;
     pages:
-        { url: string; state?: string; title?: string; shot?: string; browsers?: string[]; design?: string }[] | null;
+        { url: string; state?: string; title?: string; shot?: string; browsers?: string[]; design?: string; ontwerp?: number | false }[] | null;
+    log?: [string, string][] | null;
     score: number | null;
     result: Result | null;
     error: string | null;
@@ -235,251 +236,214 @@ function Verwijder({ id }: { id: number }) {
 /* ---------- BEZIG ---------- */
 function Busy({ run, themes }: Props) {
     const pages = run.pages ?? [];
+    const N = pages.length;
+    const queued = run.status === "wachtrij";
     const withBr = run.themes.includes("schermen");
-    // phase "browsers:Safari 12/44:56/88": stap, wat er te lezen staat, en de voortgang over beide browsers.
-    const [phase, brLabel, brProg] = (run.phase ?? "kiezen").split(":");
-    const [brDone, brTotal] = (brProg ?? "0/1").split("/").map(Number);
-    const [brName, brAt] = [brLabel?.split(" ")[0], Number(brLabel?.split(" ")[1]?.split("/")[0] ?? 0) - 1]; // "Safari", rij-index
-    const order = ["kiezen", "site", "meten", "browsers", "ontwerp", "lighthouse", "score"];
-    const at = run.status === "wachtrij" ? -1 : order.indexOf(phase);
-    // Na het meten zijn alle pagina's klaar (de laatste krijgt geen eigen "klaar"-melding).
-    const done = at > 2 ? pages.length : pages.filter((p) => p.state === "klaar").length;
-    const pct = Math.round(
-        run.status === "wachtrij"
-            ? 0
-            : at === 0
-              ? 5
-              : at === 1
-                ? 10
-                : at === 2
-                  ? // Firefox en Safari duren samen ongeveer even lang als Chrome: elk een eigen stuk van de balk.
-                    10 + ((withBr ? 40 : 70) * done) / Math.max(pages.length, 1)
-                  : at === 3
-                    ? 50 + (35 * brDone) / Math.max(brTotal, 1)
-                    : at === 4
-                      ? 86
-                      : at === 5
-                        ? 90
-                        : 95,
-    );
     const withLh = run.themes.includes("snelheid");
-    const phases: [string, string, string][] = [
-        [
-            "kiezen",
-            "Pagina's vinden",
-            pages.length
-                ? `${pages.length} pagina${pages.length === 1 ? "" : "'s"}`
-                : run.type === "volledig"
-                  ? "Sitemap lezen"
-                  : "Links op de homepage",
-        ],
-        ["site", "Site-checks", "HTTPS, headers, robots.txt, sitemap"],
-        [
-            "meten",
-            "Pagina's meten",
-            `${done} van ${pages.length || "…"} pagina's`,
-        ],
-        [
-            "browsers",
-            "Firefox en Safari",
-            !run.themes.includes("schermen")
-                ? "Niet gekozen"
-                : brLabel
-                  ? `${brName}: pagina ${brAt + 1} van ${pages.length}`
-                  : "Dezelfde pagina's in Firefox en WebKit",
-        ],
-        [
-            "ontwerp",
-            "Ontwerp vergelijken",
-            !run.design_url ? "Niet gekozen" : phase === "ontwerp" && brLabel ? brLabel[0].toUpperCase() + brLabel.slice(1) : "Pagina's naast het ontwerp",
-        ],
-        [
-            "lighthouse",
-            "Lighthouse",
-            withLh ? "Mobiel en desktop, eerste pagina" : "Niet gekozen",
-        ],
-        ["score", "Score", "Wegen en optellen"],
+    const withDesign = !!run.design_url;
+    // Fase-sleutels van de runner: "meten", "browsers:Safari 3/10:13/20", "ontwerp:pagina 2 van 9".
+    const [phase, label] = (run.phase ?? "kiezen").split(":");
+    const [brName, brRow] = [label?.split(" ")[0], Number(label?.split(" ")[1]?.split("/")[0] ?? 0) - 1];
+    const [dAt, dOf] = phase === "ontwerp" && label ? label.match(/\d+/g)!.map(Number) : [0, 0];
+    const chromeDone = pages.filter((p) => p.state === "klaar").length;
+
+    // Stappen in de balk, elk zo breed als hij ongeveer duurt. Niet gekozen = niet in de balk.
+    const STEPS = [
+        { k: "prep", n: "Voorbereiden", w: 2, on: true, ph: ["kiezen", "site"] },
+        { k: "chrome", n: "Chrome", w: 3 * Math.max(N, 1), on: true, ph: ["meten"] },
+        { k: "br", n: "Firefox en Safari", w: 3 * Math.max(N, 1), on: withBr, ph: ["browsers"] },
+        { k: "ontwerp", n: "Ontwerp", w: 2 * Math.min(Math.max(N, 1), 12), on: withDesign, ph: ["ontwerp"] },
+        { k: "lh", n: "Lighthouse", w: 8, on: withLh, ph: ["lighthouse"] },
+        { k: "rapport", n: "Rapport", w: 1, on: true, ph: ["score"] },
     ];
-    const n = run.themes.length;
-    // Wat de suite op dit moment doet, in gewone taal.
-    const busyPage = pages.findIndex((p) => p.state === "bezig");
-    const now =
-        at === 2 && busyPage >= 0
-            ? `pagina ${busyPage + 1} van ${pages.length} in Chrome (${path(pages[busyPage].url)})`
-            : at === 3 && brName && pages[brAt]
-              ? `pagina ${brAt + 1} van ${pages.length} in ${brName} (${path(pages[brAt].url)})`
-              : at === 4
-                ? `ontwerp vergelijken${brLabel ? ", " + brLabel : ""}`
-                : at === 5
-                  ? "snelheid meten met Lighthouse"
-                  : null;
-    // Status per rij: na Chrome lopen Firefox en daarna Safari dezelfde lijst nog eens langs.
-    const rowState = (p: (typeof pages)[number], i: number): ["d" | "b" | "", string] => {
-        if (at < 3) return p.state === "klaar" ? ["d", "Klaar"] : p.state === "bezig" ? ["b", "Bezig in Chrome"] : ["", "Wacht"];
-        if (at > 3 || !brName) return ["d", "Klaar"];
-        if (i === brAt) return ["b", `Bezig in ${brName}`];
-        const prev = brName === "Safari" ? "Firefox" : "Chrome";
-        return ["d", i < brAt ? `${brName} klaar` : `${prev} klaar`];
+    const steps = STEPS.filter((s) => s.on);
+    const skipped = STEPS.filter((s) => !s.on).map((s) => s.n);
+    const cur = queued ? -1 : steps.findIndex((s) => s.ph.includes(phase));
+    // Hoe ver de huidige stap is, van 0 tot 1.
+    const within =
+        phase === "site" ? 0.5
+        : phase === "meten" ? chromeDone / Math.max(N, 1)
+        : phase === "browsers" && brName ? ((brName === "Safari" ? N : 0) + brRow) / Math.max(2 * N, 1)
+        : phase === "ontwerp" && dOf ? (dAt - 1) / dOf
+        : 0;
+    const total = steps.reduce((a, s) => a + s.w, 0);
+    const fillOf = (i: number) => (cur < 0 || i > cur ? 0 : i < cur ? 1 : within);
+    const pct = Math.min(99, Math.floor((100 * steps.reduce((a, s, i) => a + s.w * fillOf(i), 0)) / total));
+
+    // Tijd: start = eerste logregel (niet het moment van in de rij zetten). Schatting zodra er genoeg gemeten is.
+    const log = run.log ?? [];
+    const start = new Date(log[0]?.[0] ?? run.created_at).getTime();
+    const mins = Math.max(0, Math.round((Date.now() - start) / 60000));
+    const left = pct >= 8 && mins >= 1 ? Math.max(1, Math.round((mins * (100 - pct)) / pct)) : null;
+
+    // Per pagina een kolom per browser (en ontwerp): klaar, bezig, wacht of n.v.t.
+    type Cell = "d" | "b" | "" | "na";
+    const stepAt = (k: string) => steps.findIndex((s) => s.k === k);
+    const cellsOf = (p: (typeof pages)[number], i: number): Cell[] => {
+        const after = (k: string) => cur > stepAt(k);
+        const now = (k: string) => cur === stepAt(k);
+        const row = (n: number, at: number): Cell => (n < at ? "d" : n === at ? "b" : "");
+        const c: Cell[] = [after("chrome") ? "d" : now("chrome") ? (p.state === "klaar" ? "d" : p.state === "bezig" ? "b" : "") : ""];
+        if (withBr) {
+            const br = now("br") && brName;
+            c.push(after("br") ? "d" : br ? (brName === "Safari" ? "d" : row(i, brRow)) : "");
+            c.push(after("br") ? "d" : br && brName === "Safari" ? row(i, brRow) : "");
+        }
+        if (withDesign) c.push(p.ontwerp === false ? "na" : after("ontwerp") ? "d" : now("ontwerp") && typeof p.ontwerp === "number" ? row(p.ontwerp, dAt - 1) : "");
+        return c;
     };
+    const rows = pages.map(cellsOf);
+    const full = rows.filter((r) => r.every((x) => x === "d" || x === "na")).length;
+
+    // De kop: wat de suite op dit moment doet.
+    const busyRow = pages.findIndex((p) => p.state === "bezig");
+    const designRow = pages.findIndex((p) => p.ontwerp === dAt - 1);
+    const [head, sub] = queued
+        ? ["In de rij", ""]
+        : phase === "kiezen"
+          ? ["Pagina's zoeken op de site", run.type === "volledig" ? "Menu en sitemap lezen" : "Links op de homepage"]
+          : phase === "site"
+            ? ["Site-checks", "HTTPS, headers, robots.txt en sitemap"]
+            : phase === "meten" && busyRow >= 0
+              ? [`Chrome meet pagina ${busyRow + 1} van ${N}`, `${path(pages[busyRow].url)} · ${run.themes.length === 1 ? "1 thema" : `alle ${run.themes.filter((t) => t !== "ontwerp").length} thema's`}`]
+              : phase === "browsers" && brName && pages[brRow]
+                ? [`${brName} meet pagina ${brRow + 1} van ${N}`, `${path(pages[brRow].url)} · laadt hij, past hij op 375 pixels, geen fouten`]
+                : phase === "ontwerp" && dOf
+                  ? [`Ontwerp vergelijken, pagina ${dAt} van ${dOf}`, designRow >= 0 ? `${path(pages[designRow].url)} naast het ontwerp` : ""]
+                  : phase === "lighthouse"
+                    ? ["Lighthouse meet de snelheid", "Eerste pagina, mobiel en desktop"]
+                    : phase === "score"
+                      ? ["Score optellen en rapport maken", ""]
+                      : ["De suite meet", ""];
+
+    // "Zojuist": een logregel is klaar zodra de volgende begint.
+    const what = (k: string) => {
+        const [ph, l] = k.split(":");
+        if (ph === "kiezen") return "Pagina's gekozen";
+        if (ph === "site") return "Site-checks klaar";
+        if (ph === "meten" && l != null && pages[+l]) return `${path(pages[+l].url)} klaar in Chrome`;
+        if (ph === "browsers" && l) { const [b, r] = l.split(" "); const p = pages[Number(r.split("/")[0]) - 1]; return p ? `${path(p.url)} klaar in ${b}` : null; }
+        if (ph === "ontwerp" && l) { const n = Number(l.match(/\d+/)![0]) - 1; const p = pages.find((x) => x.ontwerp === n); return p ? `${path(p.url)} naast het ontwerp gelegd` : null; }
+        if (ph === "lighthouse") return "Lighthouse klaar";
+        return null;
+    };
+    const recent = log
+        .slice(0, -1)
+        .map(([, k], i) => [log[i + 1][0], what(k)] as const)
+        .filter((x): x is readonly [string, string] => !!x[1])
+        .reverse()
+        .slice(0, 5);
+    const cols = ["Chrome", ...(withBr ? ["Firefox", "Safari"] : []), ...(withDesign ? ["Ontwerp"] : [])];
+    const CELL: Record<Cell, string> = { d: "klaar", b: "bezig", "": "wacht", na: "geen ontwerppagina" };
 
     return (
         <>
             <div className="doek run-hero">
-                <div style={{ display: "grid", gap: "1rem", minWidth: 0 }}>
-                    <span
-                        className="kicker"
-                        style={{ color: "var(--on-dark-muted)" }}
-                    >
-                        {TYPE[run.type]} ·{" "}
-                        {run.voor_url
-                            ? `${host(run.voor_url)} → ${host(run.url)}`
-                            : host(run.url)}{" "}
-                        · {themesLabel(run.themes, themes).toLowerCase()}
-                    </span>
-                    {run.voor_url && run.status === "bezig" && (
-                        <span
-                            className="small"
-                            style={{ color: "var(--on-dark-muted)" }}
-                        >
-                            {pages[0] && host(pages[0].url) === host(run.url)
-                                ? "Stap 2 van 2: dezelfde pagina's op het na-adres."
-                                : "Stap 1 van 2: steekproef op het voor-adres."}
+                <div className="rh-top">
+                    <div className="rh-now">
+                        <span className="kicker" style={{ color: "var(--on-dark-muted)" }}>
+                            {TYPE[run.type]} · {run.voor_url ? `${host(run.voor_url)} → ${host(run.url)}` : host(run.url)} · {themesLabel(run.themes, themes).toLowerCase()}
+                            {run.voor_url && run.status === "bezig" && (pages[0] && host(pages[0].url) === host(run.url) ? " · ronde 2 van 2: na-adres" : " · ronde 1 van 2: voor-adres")}
                         </span>
-                    )}
-                    <h2>
-                        {run.status === "wachtrij"
-                            ? "De test staat in de rij. "
-                            : "De suite meet. "}
-                        <em className="r">Je kunt dit scherm sluiten.</em>
-                    </h2>
-                    <div
-                        className="bar"
-                        role="progressbar"
-                        aria-label="Voortgang"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={pct}
-                    >
-                        <i
-                            style={{
-                                width: pct + "%",
-                                transition: "width .6s",
-                            }}
-                        />
-                    </div>
-                    <p
-                        className="small"
-                        style={{ color: "var(--on-dark-muted)" }}
-                    >
-                        {run.status === "wachtrij"
-                            ? "Blijft dit staan? Dan draait de wachtrij niet: php artisan queue:work"
-                            : `Gestart om ${time(run.created_at)}, ${Math.max(0, Math.round((Date.now() - new Date(run.created_at).getTime()) / 60000))} minuten geleden. ${now ? `Nu: ${now}. ` : ""}Het rapport verschijnt hier vanzelf.`}
-                    </p>
-                </div>
-                <div
-                    className="pct"
-                    style={{
-                        display: "grid",
-                        gap: ".5rem",
-                        justifyItems: "end",
-                    }}
-                >
-                    <Dots value={pct} px={9} />
-                    <span
-                        className="small"
-                        style={{ color: "var(--on-dark-muted)" }}
-                    >
-                        procent klaar
-                    </span>
-                </div>
-            </div>
-
-            <div className="phases">
-                {phases.map(([k, b, s], i) => {
-                    const skip = (k === "lighthouse" && !withLh) || (k === "browsers" && !withBr) || (k === "ontwerp" && !run.design_url);
-                    const state =
-                        at > i || (skip && at > 2)
-                            ? "done"
-                            : at === i
-                              ? "busy"
-                              : "wait";
-
-                    return (
-                        <div key={k} className={"phase " + state}>
-                            <span className="st">
-                                {skip
-                                    ? "Overgeslagen"
-                                    : state === "done"
-                                    ? "Klaar"
-                                    : state === "busy"
-                                      ? "Bezig"
-                                      : "Wacht"}
-                            </span>
-                            <b>{b}</b>
-                            <span className="small num">{s}</span>
-                        </div>
-                    );
-                })}
-            </div>
-
-            <div className="sec">
-                <div className="legend-row">
-                    <span>
-                        <i className="cell d" />
-                        Gemeten
-                    </span>
-                    <span>
-                        <i className="cell b" />
-                        Bezig
-                    </span>
-                    <span>
-                        <i className="cell" />
-                        Wacht
-                    </span>
-                    <span>Eén vakje per gekozen thema</span>
-                </div>
-                <div className="tbl-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Pagina</th>
-                                <th>Thema's</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {pages.map((p, pi) => (
-                                <tr key={p.url}>
-                                    <td className="pg-url">{path(p.url)}</td>
-                                    <td>
-                                        <span className="cells">
-                                            {Array.from(
-                                                { length: n },
-                                                (_, i) => (
-                                                    <i
-                                                        key={i}
-                                                        className={
-                                                            "cell " + rowState(p, pi)[0]
-                                                        }
-                                                    />
-                                                ),
-                                            )}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        {rowState(p, pi)[1]}
-                                    </td>
-                                </tr>
-                            ))}
-                            {!pages.length && (
-                                <tr>
-                                    <td colSpan={3} className="empty">
-                                        Pagina's worden gezocht…
-                                    </td>
-                                </tr>
+                        <h2>{head}</h2>
+                        <p className="rh-sub">{sub}</p>
+                        <p className="small rh-meta">
+                            {queued ? (
+                                "Start zodra de vorige test klaar is. Blijft dit staan? Dan draait de wachtrij niet: php artisan queue:work"
+                            ) : (
+                                <>
+                                    Stap <b>{cur + 1} van {steps.length}</b> · gestart om {time(new Date(start).toISOString())} ({mins} min geleden) ·{" "}
+                                    {left ? <b>nog ongeveer {left} min</b> : "schatting volgt"}
+                                </>
                             )}
-                        </tbody>
-                    </table>
+                        </p>
+                    </div>
+                    <div className="pct" role="progressbar" aria-label="Voortgang" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                        <Dots value={pct} px={9} />
+                        <span className="small" style={{ color: "var(--on-dark-muted)" }}>
+                            procent klaar
+                        </span>
+                    </div>
+                </div>
+                <div className="rh-steps">
+                    {steps.map((s, i) => {
+                        const f = fillOf(i);
+                        const st = cur < 0 ? "wait" : i < cur ? "done" : i === cur ? "busy" : "wait";
+                        return (
+                            <div key={s.k} className={"rh-step " + st} style={{ flexGrow: s.w }}>
+                                <span className="rh-bar">
+                                    <i style={{ width: `${st === "busy" ? Math.max(f * 100, 4) : f * 100}%` }} />
+                                </span>
+                                <span className="lbl">
+                                    {s.n}
+                                    <small>{st === "done" ? "Klaar" : st === "busy" ? "Nu" : "Wacht"}</small>
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+                <div className="rh-foot small">
+                    <span>Je kunt dit scherm sluiten. Het rapport verschijnt hier vanzelf.</span>
+                    <span>{skipped.length ? `Overgeslagen: ${skipped.join(", ")}` : "Alle stappen gekozen"}</span>
+                </div>
+            </div>
+
+            <div className="rh-below">
+                <div className="card rh-card">
+                    <h3>
+                        Pagina's <span>{N ? `${full} van ${N} helemaal klaar` : "worden gezocht"}</span>
+                    </h3>
+                    <div className="tbl-wrap">
+                        <table className="rh-tbl">
+                            <thead>
+                                <tr>
+                                    <th>Pagina</th>
+                                    {cols.map((c) => (
+                                        <th key={c}>{c}</th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {pages.map((p, i) => (
+                                    <tr key={p.url} className={rows[i].includes("b") ? "cur" : ""}>
+                                        <td className="pg-url" title={p.url}>
+                                            {path(p.url)}
+                                        </td>
+                                        {rows[i].map((x, j) => (
+                                            <td key={j}>
+                                                <i className={"mk " + x} role="img" aria-label={`${cols[j]}: ${CELL[x]}`} />
+                                            </td>
+                                        ))}
+                                    </tr>
+                                ))}
+                                {!N && (
+                                    <tr>
+                                        <td colSpan={cols.length + 1} className="empty">
+                                            Pagina's worden gezocht…
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                    <div className="rh-legend">
+                        <span><i className="mk d" />Klaar</span>
+                        <span><i className="mk b" />Bezig</span>
+                        <span><i className="mk" />Wacht</span>
+                        {withDesign && <span><i className="mk na" />Geen ontwerppagina</span>}
+                    </div>
+                </div>
+                <div className="card rh-card">
+                    <h3>Zojuist</h3>
+                    <ul className="rh-log">
+                        {recent.map(([t, txt], i) => (
+                            <li key={i}>
+                                <time>{time(t)}</time>
+                                <span>{txt}</span>
+                            </li>
+                        ))}
+                        {!recent.length && <li className="empty">Nog niets. De eerste regel verschijnt zodra een stap klaar is.</li>}
+                    </ul>
                 </div>
             </div>
         </>
