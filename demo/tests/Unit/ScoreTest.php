@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Uitzondering;
 use App\Support\Score;
 
 $all = array_values(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT));
@@ -27,17 +28,17 @@ it('gebruikt de themascore als totaal bij één thema', function () {
         ['theme' => 'snelheid', 'id' => 'a', 'title' => 'A', 'sev' => 'hoog', 'pass' => true, 'where' => 'https://x.nl', 'detail' => null, 'fix' => null],
         ['theme' => 'snelheid', 'id' => 'b', 'title' => 'B', 'sev' => 'hoog', 'pass' => false, 'where' => 'https://x.nl', 'detail' => null, 'fix' => null],
     ];
-    expect(App\Support\Score::calculate($checks, ['snelheid'])['total'])->toBe(50);
+    expect(Score::calculate($checks, ['snelheid'])['total'])->toBe(50);
 });
 
 it('laat uitgezonderde checks weg, per pagina of voor de hele site', function () use ($c) {
     $login = [...$c('google', 'kritiek', false, 'noindex'), 'where' => 'https://x.nl/login/'];
     $home = [...$c('google', 'kritiek', false, 'noindex'), 'where' => 'https://x.nl/'];
-    $hier = new App\Models\Uitzondering(['theme' => 'google', 'check_id' => 'noindex', 'path' => '/login']);
-    $overal = new App\Models\Uitzondering(['theme' => 'google', 'check_id' => 'noindex', 'path' => null]);
+    $hier = new Uitzondering(['theme' => 'google', 'check_id' => 'noindex', 'path' => '/login']);
+    $overal = new Uitzondering(['theme' => 'google', 'check_id' => 'noindex', 'path' => null]);
 
-    expect(App\Models\Uitzondering::filterChecks([$login, $home], collect([$hier])))->toBe([$home])
-        ->and(App\Models\Uitzondering::filterChecks([$login, $home], collect([$overal])))->toBe([]);
+    expect(Uitzondering::filterChecks([$login, $home], collect([$hier])))->toBe([$home])
+        ->and(Uitzondering::filterChecks([$login, $home], collect([$overal])))->toBe([]);
 });
 
 it('laat ontwerp buiten het totaalcijfer', function () {
@@ -54,4 +55,11 @@ it('geeft een totaal zonder Google en AI als de site niet vindbaar hoort te zijn
     $checks = array_map(fn ($t) => ['theme' => $t, 'id' => 'x', 'title' => 'x', 'sev' => 'hoog', 'pass' => true, 'where' => 'a', 'detail' => null, 'fix' => null], $themes);
     expect(Score::calculate($checks, $themes)['total'])->toBeNull()
         ->and(Score::calculate($checks, $themes, true)['total'])->toBe(100);
+});
+
+it('geeft oude tests een totaal zonder AI-agents, nieuwe niet', function () {
+    $themes = ['schermen', 'werking', 'snelheid', 'toegankelijkheid', 'veiligheid', 'google', 'ai'];
+    $checks = array_map(fn ($t) => ['theme' => $t, 'id' => 'x', 'title' => 'x', 'sev' => 'hoog', 'pass' => true, 'where' => null, 'detail' => null, 'fix' => null], $themes);
+    expect(Score::calculate($checks, $themes, false, new DateTime('2026-12-10'))['total'])->toBe(100)
+        ->and(Score::calculate($checks, $themes)['total'])->toBeNull();
 });

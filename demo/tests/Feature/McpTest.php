@@ -32,7 +32,12 @@ it('start een nieuwe test via de MCP, met alle thema\'s als je er geen kiest', f
     TestsuiteServer::actingAs($user)->tool(Start::class, ['url' => 'https://example.com', 'type' => 'steekproef'])->assertOk();
     TestsuiteServer::actingAs($user)->tool(Start::class, ['url' => 'geen-adres', 'type' => 'steekproef'])->assertHasErrors();
     $run = Run::sole();
-    expect($run->user_id)->toBe($user->id)->and($run->themes)->toContain('werking')->not->toContain('ontwerp');
+    expect($run->user_id)->toBe($user->id)->and($run->themes)->toContain('werking')->toContain('agents')->not->toContain('ontwerp')->and($run->noindex)->toBeFalse();
+
+    TestsuiteServer::actingAs($user)->tool(Start::class, ['url' => 'https://klant.draad.dev', 'type' => 'pagina'])->assertOk();
+    $dev = Run::latest('id')->first();
+    expect($dev->noindex)->toBeTrue()->and($dev->themes)->not->toContain('google');
+    expect(Run::lijktTest('https://web.dev'))->toBeFalse()->and(Run::lijktTest('https://staging.klant.nl'))->toBeTrue();
 });
 
 it('laat /mcp niet toe zonder sleutel', function () {

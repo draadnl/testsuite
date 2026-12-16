@@ -18,6 +18,17 @@ const EST: Record<string, string> = {
     voorna: 'Klaar in ongeveer 10 minuten.',
 };
 
+// Lijkt een testomgeving: *.draad.dev, .test/.local, localhost, of een subdomein als staging., acc., dev.
+// Zelfde regel als Run::lijktTest. Bewust niet elke .dev: dat is ook een gewoon domein (web.dev).
+const TEST_HOST = /(^|\.)(draad\.dev|localhost)$|\.(test|local|localhost)$|^(staging|stage|acc|acceptatie|dev|test|tst|preview|demo)[.-]|^\d+\.\d+\.\d+\.\d+$/i;
+export const lijktTest = (url: string) => {
+    try {
+        return TEST_HOST.test(new URL(url).hostname);
+    } catch {
+        return false;
+    }
+};
+
 type Copy = { url: string; voor_url: string | null; design_url: string | null; type: string; themes: string[]; noindex: boolean; extra: string[] | null } | null;
 
 export default function Start({ themes, recent, copy }: { themes: Theme[]; recent: Recent[]; copy?: Copy }) {
@@ -38,12 +49,18 @@ export default function Start({ themes, recent, copy }: { themes: Theme[]; recen
             : { url: 'https://', url2: 'https://', type: 'steekproef', themes: allKeys, noindex: false, extra: '', design_url: '' },
     );
     const [withDesign, setWithDesign] = useState(!!copy?.design_url);
+    // Aan: Google en AI eruit. Uit: weer aan, als de rest ook aan stond.
+    const noindexOn = <D extends { noindex: boolean; themes: string[] }>(d: D, on: boolean): D => ({
+        ...d,
+        noindex: on,
+        themes: on ? d.themes.filter((k) => !NOINDEX.includes(k)) : d.themes.length === allKeys.length - NOINDEX.length ? allKeys : d.themes,
+    });
     const openKeys = form.data.noindex ? allKeys.filter((k) => !NOINDEX.includes(k)) : allKeys;
     const sel = form.data.themes;
     const all = openKeys.every((k) => sel.includes(k));
     const toggle = (k: string) => form.setData('themes', sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k]);
     const name = (k: string) => themes.find((t) => t.key === k)!.name;
-    const summary = all ? (form.data.noindex ? "Alle thema's, zonder vindbaarheid" : "Alle zeven thema's") : !sel.length ? 'Kies minstens één thema' : sel.length === 1 ? 'Alleen ' + name(sel[0]) : sel.length < 4 ? sel.map(name).join(', ') : sel.length + " thema's";
+    const summary = all ? (form.data.noindex ? "Alle thema's, zonder vindbaarheid" : "Alle thema's") : !sel.length ? 'Kies minstens één thema' : sel.length === 1 ? 'Alleen ' + name(sel[0]) : sel.length < 4 ? sel.map(name).join(', ') : sel.length + " thema's";
 
     return (
         <section className="view">
@@ -67,24 +84,30 @@ export default function Start({ themes, recent, copy }: { themes: Theme[]; recen
                 >
                     <div className="field">
                         <label htmlFor="url">{form.data.type === 'voorna' ? 'Eerste adres (voor)' : 'Adres van de site'}</label>
-                        <input className="url-big" type="url" id="url" value={form.data.url} onChange={(e) => form.setData('url', e.target.value)} autoComplete="url" />
+                        <input
+                            className="url-big"
+                            type="url"
+                            id="url"
+                            value={form.data.url}
+                            onChange={(e) => {
+                                const url = e.target.value;
+                                // Alleen omzetten als het adres van soort wisselt; zelf aan- of uitzetten blijft staan.
+                                const flip = lijktTest(url) !== lijktTest(form.data.url);
+                                form.setData((d) => (flip ? noindexOn({ ...d, url }, lijktTest(url)) : { ...d, url }));
+                            }}
+                            autoComplete="url"
+                        />
                         {form.errors.url && <span className="err">{form.errors.url}</span>}
                         <label className="check" htmlFor="noindex">
                             <input
                                 type="checkbox"
                                 id="noindex"
                                 checked={form.data.noindex}
-                                onChange={(e) =>
-                                    form.setData((d) => ({
-                                        ...d,
-                                        noindex: e.target.checked,
-                                        // Aan: Google en AI eruit. Uit: weer aan, als de rest ook aan stond.
-                                        themes: e.target.checked ? d.themes.filter((k) => !NOINDEX.includes(k)) : d.themes.length === allKeys.length - NOINDEX.length ? allKeys : d.themes,
-                                    }))
-                                }
+                                onChange={(e) => form.setData((d) => noindexOn(d, e.target.checked))}
                             />{' '}
                             <span>
                                 Hoort niet vindbaar te zijn <span className="small">(bijvoorbeeld een testomgeving). Dan vallen Vindbaar in Google en Vindbaar in AI weg.</span>
+                                {form.data.noindex && lijktTest(form.data.url) && <span className="small auto-hint"> Vanzelf aangezet: dit adres lijkt een testomgeving.</span>}
                             </span>
                         </label>
                     </div>

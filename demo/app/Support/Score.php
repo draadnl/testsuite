@@ -16,8 +16,11 @@ class Score
         'agents' => 'Bruikbaar voor AI-agents',
     ];
 
-    // ponytail: nog niet gebouwd.
-    public const NOT_BUILT = ['agents'];
+    // Thema's die nog niet gebouwd zijn.
+    public const NOT_BUILT = [];
+
+    /** Later toegevoegd: tests van vóór die datum hebben een totaal zonder dit thema. */
+    public const ADDED = ['agents' => '2026-12-17'];
 
     /** Los van de rest: alleen met een ontwerp-adres, en niet in het totaalcijfer. */
     public const APART = ['ontwerp'];
@@ -34,7 +37,7 @@ class Score
      * Totaal = gemiddelde van de thema's, alleen als alle beschikbare thema's meedoen.
      * Drie of meer kritieke fouten: totaal maximaal 69.
      */
-    public static function calculate(array $checks, array $themes, bool $noindex = false): array
+    public static function calculate(array $checks, array $themes, bool $noindex = false, ?\DateTimeInterface $at = null): array
     {
         $scores = [];
         foreach ($themes as $theme) {
@@ -71,7 +74,8 @@ class Score
         $blocking = count(array_filter($findings, fn ($f) => $f['sev'] === 'kritiek'));
         // Ontwerp telt niet mee in het totaal: dat gaat over hoe goed het ontwerp is nagebouwd, niet over de site.
         $measured = array_filter($scores, fn ($s, $k) => $s !== null && ! in_array($k, self::APART), ARRAY_FILTER_USE_BOTH);
-        $complete = ! array_diff(array_keys(self::THEMES), self::NOT_BUILT, self::APART, $noindex ? self::NOINDEX : [], $themes);
+        $later = array_keys(array_filter(self::ADDED, fn ($d) => $at && $at->format('Y-m-d') < $d));
+        $complete = ! array_diff(array_keys(self::THEMES), self::NOT_BUILT, self::APART, $later, $noindex ? self::NOINDEX : [], $themes);
         $totalScore = $complete && $measured ? (int) round(array_sum($measured) / count($measured)) : null;
         // Eén thema gekozen: die themascore is de score.
         $own = array_values(array_diff($themes, self::APART));

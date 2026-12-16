@@ -1335,22 +1335,19 @@ function Report({
                             </li>
                         </ul>
                     </div>
-                    <div className="card">
+                    {(run.noindex || exGroups.length > 0) && <div className="card">
                         <div className="side-h">
                             <h3>Telt niet mee</h3>
                         </div>
-                        <ul className="note-list">
-                            <li>
-                                <b>Komt later:</b> Bruikbaar voor AI-agents.
-                            </li>
-                            {run.noindex && (
+                        {run.noindex && <ul className="note-list">
+                            {(
                                 <li>
                                     <b>Vindbaar in Google:</b> noindex telt niet
                                     mee, want deze site hoort niet vindbaar te
                                     zijn.
                                 </li>
                             )}
-                        </ul>
+                        </ul>}
                         {exGroups.length > 0 && (
                             <p className="small uitz-link">
                                 <b>Uitgezonderd:</b> {exGroups.length} bevinding
@@ -1361,7 +1358,7 @@ function Report({
                                 </a>
                             </p>
                         )}
-                    </div>
+                    </div>}
                     <Spelling
                         list={spelling}
                         woorden={woorden}

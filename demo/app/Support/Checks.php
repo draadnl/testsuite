@@ -20,6 +20,8 @@ class Checks
         'avg' => ['AVG en Telecommunicatiewet (cookieregels)', 'https://www.autoriteitpersoonsgegevens.nl'],
         'schema' => ['schema.org', 'https://schema.org'],
         'llms' => ['llms.txt-voorstel', 'https://llmstxt.org'],
+        'whatwg' => ['HTML-standaard: autocomplete (WHATWG)', 'https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill'],
+        'webmcp' => ['WebMCP (W3C Web Machine Learning CG)', 'https://webmachinelearning.github.io/webmcp/'],
         'draad' => ['Eigen richtlijn Draad', null],
     ];
 
@@ -79,6 +81,18 @@ class Checks
             [['ai-bots'], 'AI-zoekmachines mogen de site lezen', 'middel', 'site', 'robots.txt blokkeert GPTBot, ClaudeBot, PerplexityBot, Google-Extended en CCBot niet.', 'draad'],
             [['jsonld'], 'Gestructureerde gegevens', 'middel', 'pagina', 'JSON-LD volgens schema.org.', 'schema'],
             [['llms'], 'llms.txt bestaat', 'laag', 'site', '/llms.txt is bereikbaar.', 'llms'],
+        ],
+        'agents' => [
+            [['bot-toegang'], 'AI-agents worden niet geweerd', 'hoog', 'site', 'De homepage opent voor ChatGPT-User, Claude-User en Perplexity-User: geen 401, 403, 429 of 503 en geen uitdagingspagina van een botbescherming.', 'draad'],
+            [['robots-agents'], 'robots.txt laat AI-agents toe', 'middel', 'site', 'robots.txt blokkeert de agents die namens een mens de site bezoeken niet (ChatGPT-User, Claude-User, Perplexity-User).', 'draad'],
+            [['klikbaar'], 'Klikbare elementen zijn echte knoppen of links', 'hoog', 'pagina', 'Geen div of span met onclick of een eigen cursor: pointer. Agents lezen de toegankelijkheidsboom; daarin bestaat zo\'n element niet als knop.', 'wcag'],
+            [['velden'], 'Invoervelden hebben een naam', 'hoog', 'pagina', 'Elk zichtbaar veld heeft een label, aria-label of title. Een placeholder telt niet.', 'wcag'],
+            [['formulier'], 'Velden staan in een formulier met een verzendknop', 'middel', 'pagina', 'Velden (behalve zoekvelden) staan in een form, en elk formulier heeft een verzendknop.', 'draad'],
+            [['autocomplete'], 'Velden zeggen wat erin hoort', 'middel', 'pagina', 'Velden voor naam, e-mail, telefoon en postcode hebben het juiste type en een autocomplete-waarde.', 'whatwg'],
+            [['captcha'], 'Geen CAPTCHA op de pagina', 'middel', 'pagina', 'Geen reCAPTCHA, hCaptcha, Turnstile of Friendly Captcha. Die houden ook agents tegen die namens een klant iets doen.', 'draad'],
+            [['linkteksten'], 'Linkteksten zeggen waar ze heen gaan', 'laag', 'pagina', 'Geen links met alleen "lees meer", "klik hier" en dergelijke, tenzij ze een aria-label hebben.', 'wcag'],
+            [['contact'], 'Contactgegevens zijn machineleesbaar', 'middel', 'site', 'Op minstens één geteste pagina een tel:- of mailto:-link, of telefoon of e-mail in JSON-LD.', 'schema'],
+            [['webmcp'], 'De site biedt acties aan voor agents (WebMCP)', 'laag', 'site', 'Een formulier met toolname of een script dat navigator.modelContext gebruikt. Nieuwe standaard; nog weinig sites hebben het.', 'webmcp'],
         ],
         'ontwerp' => [
             [['laden', 'koppeling'], "Ontwerp is te openen en de pagina's zijn gekoppeld", 'kritiek', 'site', "De suite opent het ontwerp in Studio en vindt dezelfde pagina's op de site.", 'draad'],

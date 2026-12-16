@@ -7,6 +7,8 @@ use App\Models\Uitzondering;
 use App\Support\Score;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
+use Illuminate\Queue\TimeoutExceededException;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -152,11 +154,12 @@ class RunTest implements ShouldQueue
 
     public function failed(?Throwable $e): void
     {
-        if ($this->stopped()) {
+        // Gestopt, of al als onderbroken gemarkeerd (Run::opruimen): die melding laten staan.
+        if (in_array(Run::whereKey($this->run->id)->value('status'), ['gestopt', 'mislukt'])) {
             return;
         }
         // Time-out in gewone taal; andere fouten zoals ze zijn (handig om te debuggen).
-        $msg = $e instanceof \Illuminate\Process\Exceptions\ProcessTimedOutException || $e instanceof \Illuminate\Queue\TimeoutExceededException
+        $msg = $e instanceof ProcessTimedOutException || $e instanceof TimeoutExceededException
             ? 'De test duurde langer dan '.round($this->timeout / 60).' minuten en is afgebroken. Probeer het opnieuw, of kies minder thema\'s.'
             : ($e?->getMessage() ?? 'Onbekende fout');
         $this->run->update(['status' => 'mislukt', 'phase' => null, 'error' => mb_substr($msg, 0, 1000)]);

@@ -18,6 +18,7 @@ class Status extends Tool
 {
     public function handle(Request $request): Response
     {
+        Run::opruimen();
         $run = Run::find($request->validate(['test' => ['required', 'integer']])['test']);
         if (! $run) {
             return Response::error('Die test bestaat niet.');

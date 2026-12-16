@@ -150,8 +150,7 @@
     <ul>
       <li>Snelheid is gemeten in één test, met een gesimuleerde trage telefoon. Echte bezoekers kunnen sneller of trager zijn.</li>
       <li>Toegankelijkheid is automatisch getest. Dat vindt veel, maar is geen officiële keuring volgens WCAG.</li>
-      <li>Nog niet getest: Ontwerp, Bruikbaar voor AI-agents, Firefox en WebKit.</li>
-    </ul>
+          </ul>
   </section>
 </body>
 </html>

@@ -21,7 +21,9 @@ class Start extends Tool
     public function handle(Request $request): Response
     {
         $alle = array_values(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART));
-        $v = Validator::make([...$request->all(), 'themes' => $request->get('themes') ?: $alle], Run::rules());
+        // noindex niet opgegeven: een testomgeving (bv. *.draad.dev) hoort niet vindbaar te zijn.
+        $noindex = $request->get('noindex') ?? Run::lijktTest((string) ($request->get('type') === 'voorna' ? $request->get('url2') : $request->get('url')));
+        $v = Validator::make([...$request->all(), 'noindex' => $noindex, 'themes' => $request->get('themes') ?: $alle], Run::rules());
         if ($v->fails()) {
             return Response::error(implode(' ', $v->errors()->all()));
         }
@@ -43,7 +45,7 @@ class Start extends Tool
             'themes' => $schema->array()->items($schema->string()->enum(array_values(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART))))->description('Leeg = alle thema\'s'),
             'design_url' => $schema->string()->description('Optioneel: Studio-ontwerp om mee te vergelijken'),
             'extra' => $schema->string()->description('Optioneel: extra paden, komma-gescheiden, max 5 (bv. /contact,/over)'),
-            'noindex' => $schema->boolean()->description('true als de site niet vindbaar hoort te zijn (staging); Google en AI vallen dan weg'),
+            'noindex' => $schema->boolean()->description('true als de site niet vindbaar hoort te zijn; Google en AI vallen dan weg. Weglaten: vanzelf aan bij een testomgeving zoals *.draad.dev of staging.'),
         ];
     }
 }

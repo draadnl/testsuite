@@ -14,6 +14,7 @@ class RunController extends Controller
 {
     public function create(Request $request)
     {
+        Run::opruimen();
         // ?van=12: het formulier begint met de instellingen van test 12 (aanpassen en opnieuw).
         $van = $request->integer('van') ? Run::find($request->integer('van')) : null;
 
@@ -26,6 +27,7 @@ class RunController extends Controller
 
     public function index()
     {
+        Run::opruimen();
         $runs = Run::with('user:id,name')->latest('id')->get(['id', 'user_id', 'url', 'voor_url', 'type', 'themes', 'status', 'score', 'pages', 'result', 'created_at', 'finished_at']);
 
         return Inertia::render('testsuite/tests', [
@@ -174,6 +176,8 @@ class RunController extends Controller
 
     public function show(Run $run)
     {
+        Run::opruimen();
+        $run->refresh();
         $site = fn ($u) => parse_url($u, PHP_URL_HOST).rtrim(parse_url($u, PHP_URL_PATH) ?? '', '/');
         $earlier = Run::where('type', $run->type)->where('status', 'klaar')->where('id', '<', $run->id)->latest('id')->get(['id', 'url', 'score', 'result', 'created_at'])
             ->filter(fn ($r) => $site($r->url) === $site($run->url))->take(3)->values();

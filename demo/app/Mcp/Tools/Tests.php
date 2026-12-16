@@ -18,6 +18,7 @@ class Tests extends Tool
 {
     public function handle(Request $request): Response
     {
+        Run::opruimen();
         $in = $request->validate(['site' => ['nullable', 'string', 'max:255']]);
 
         return Response::json(Run::with('user:id,name')->latest('id')

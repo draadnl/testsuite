@@ -18,6 +18,13 @@ const add = (theme, id, title, sev, pass, where = null, detail = null, fix = nul
 const TRACKERS = ['google-analytics.com', 'googletagmanager.com', 'doubleclick.net', 'facebook.net', 'facebook.com/tr', 'hotjar.com', 'clarity.ms', 'linkedin.com/px', 'snap.licdn.com', 'tiktok.com', 'hubspot.com'];
 const AI_BOTS = ['GPTBot', 'ClaudeBot', 'PerplexityBot', 'Google-Extended', 'CCBot'];
 const UA = 'DraadTestsuite/0.1 (+https://test.draad.nl)';
+// Agents die namens één bezoeker een site gebruiken (niet de crawlers van Vindbaar in AI).
+const AGENTS = [
+  ['ChatGPT-User', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot'],
+  ['Claude-User', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)'],
+  ['Perplexity-User', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)'],
+];
+const robotsBlocks = (txt, bot) => new RegExp(`user-agent:\\s*${bot}\\s*\\n(?:[^\\n]*\\n)*?\\s*disallow:\\s*/\\s*$`, 'im').test(txt || '');
 
 // Wacht tot de pagina rustig is: lettertypen geladen en 0,5 s geen netwerkverkeer, hooguit 2,5 s.
 // Nette sites zijn zo na een paar tienden klaar; sites die "minder beweging" negeren krijgen de volle tijd.
@@ -26,9 +33,50 @@ const settle = (p) => Promise.race([
   p.waitForTimeout(2500),
 ]);
 
+// Bruikbaar voor AI-agents: draait in de pagina. Agents lezen de toegankelijkheidsboom en vullen formulieren in.
+const agentScan = () => {
+  const vis = (e) => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const name = (e) => (e.id ? '#' + e.id : e.getAttribute('name') ? `${e.tagName.toLowerCase()}[name=${e.getAttribute('name')}]` : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/)[0] : '')).slice(0, 50);
+  const label = (e) => (e.labels?.[0]?.innerText || e.getAttribute('aria-label') || document.getElementById(e.getAttribute('aria-labelledby') || '')?.innerText || e.title || '').trim();
+  const ACT = 'a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch],[tabindex]';
+  // Eigen cursor: pointer (niet geërfd) of onclick, zonder dat het een echte knop of link is.
+  const fake = [...document.querySelectorAll('body *')].filter((e) => {
+    if (e.closest(ACT) || !vis(e)) return false;
+    const c = getComputedStyle(e).cursor, pc = e.parentElement ? getComputedStyle(e.parentElement).cursor : '';
+    return e.hasAttribute('onclick') || (c === 'pointer' && pc !== 'pointer');
+  }).map(name);
+  const fields = [...document.querySelectorAll('input,select,textarea')].filter((e) => !['hidden', 'submit', 'button', 'reset', 'image'].includes(e.type) && vis(e));
+  const search = (e) => e.type === 'search' || /zoek|search|^q$|^s$/i.test([e.name, e.id, e.placeholder, label(e)].join(' '));
+  const noName = fields.filter((e) => !label(e)).map((e) => name(e) + (e.placeholder ? ` (alleen placeholder "${e.placeholder.slice(0, 30)}")` : ''));
+  const KIND = [[/e-?mail/i, 'email', 'email'], [/telefoon|phone|\btel\b|mobiel/i, 'tel', 'tel'], [/postcode|zip/i, null, 'postal-code'], [/voornaam|first.?name/i, null, 'given-name'], [/achternaam|last.?name|surname/i, null, 'family-name'], [/\bnaam\b|^name$|full.?name/i, null, 'name']];
+  let kinds = 0; const auto = [];
+  for (const e of fields) {
+    if (e.tagName !== 'INPUT' || search(e)) continue;
+    const k = KIND.find(([re]) => re.test([e.name, e.id, label(e), e.placeholder].join(' ')));
+    if (!k) continue;
+    kinds++;
+    const [, type, ac] = k, ea = (e.getAttribute('autocomplete') || '').trim();
+    const why = [type && e.type !== type && `type="${e.type}", hoort ${type}`, (!ea || ea === 'off') && `geen autocomplete="${ac}"`].filter(Boolean);
+    if (why.length) auto.push(`${name(e)}: ${why.join(', ')}`);
+  }
+  const SUBMIT = 'button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]';
+  const loose = fields.filter((e) => !e.form && !search(e)).length;
+  const noSubmit = [...document.forms].filter((f) => [...f.elements].some((e) => fields.includes(e) && !search(e)) && !f.querySelector(SUBMIT) && !document.querySelector(`[form="${f.id}"]`)).length;
+  const cap = document.querySelector('iframe[src*="recaptcha"],iframe[src*="hcaptcha"],iframe[src*="challenges.cloudflare"],.g-recaptcha,.h-captcha,.cf-turnstile,script[src*="recaptcha"],script[src*="hcaptcha"],script[src*="turnstile"],script[src*="friendlycaptcha"]');
+  const captcha = cap ? (/hcaptcha/.test(cap.outerHTML) ? 'hCaptcha' : /turnstile|challenges\.cloudflare/.test(cap.outerHTML) ? 'Cloudflare Turnstile' : /friendly/.test(cap.outerHTML) ? 'Friendly Captcha' : 'reCAPTCHA') : '';
+  const VAGUE = /^(klik hier|hier|lees meer|lees verder|meer|meer info|meer informatie|bekijk|bekijk meer|verder|ga verder|details|link|read more|more|click here|learn more)$/i;
+  const vague = [...document.querySelectorAll('a[href]')].filter((a) => vis(a) && !a.getAttribute('aria-label') && !a.getAttribute('aria-labelledby') && VAGUE.test(a.innerText.trim().replace(/[\s›»→>]+$/, ''))).map((a) => a.innerText.trim().toLowerCase());
+  const ld = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join(' ');
+  return {
+    fake, fields: fields.filter((e) => !search(e)).length, noName, kinds, auto, loose, noSubmit, captcha, vague,
+    contact: !!document.querySelector('a[href^="tel:"],a[href^="mailto:"]') || /"(telephone|email|contactPoint)"/.test(ld),
+    webmcp: !!document.querySelector('form[toolname]') || [...document.scripts].some((s) => /modelContext\.(registerTool|provideContext)/.test(s.textContent)),
+  };
+};
+
 async function get(url, opts = {}) {
   try {
-    const r = await fetch(url, { redirect: opts.redirect ?? 'follow', headers: { 'user-agent': UA }, signal: AbortSignal.timeout(15000), method: opts.method ?? 'GET' });
+    const r = await fetch(url, { redirect: opts.redirect ?? 'follow', headers: { 'user-agent': opts.ua ?? UA }, signal: AbortSignal.timeout(15000), method: opts.method ?? 'GET' });
     return { ok: r.ok, status: r.status, headers: r.headers, url: r.url, text: opts.method === 'HEAD' ? '' : await r.text() };
   } catch (e) { return { ok: false, status: 0, error: String(e.message || e) }; }
 }
@@ -367,15 +415,28 @@ try {
   if (want('ai')) {
     const llms = await get(start.origin + '/llms.txt');
     add('ai', 'llms', 'llms.txt bestaat', 'laag', llms.ok && !/<html/i.test(llms.text || ''), start.origin + '/llms.txt', null, 'Zet een llms.txt neer met een korte beschrijving en de belangrijkste pagina\'s.');
-    const blocked = AI_BOTS.filter((b) => new RegExp(`user-agent:\\s*${b}\\s*\\n(?:[^\\n]*\\n)*?\\s*disallow:\\s*/\\s*$`, 'im').test(robots.text || ''));
+    const blocked = AI_BOTS.filter((b) => robotsBlocks(robots.text, b));
     // Hoort niet vindbaar te zijn: AI-bots weren is dan juist goed.
     if (!input.noindex) add('ai', 'ai-bots', 'AI-zoekmachines mogen de site lezen', 'middel', !blocked.length, start.origin + '/robots.txt', blocked.length ? 'Geblokkeerd: ' + blocked.join(', ') : null, 'Haal de Disallow: / weg voor deze bots als je in AI-antwoorden wilt verschijnen.');
+  }
+
+  if (want('agents') && !input.noindex) {
+    const blockedA = AGENTS.map(([n]) => n).filter((b) => robotsBlocks(robots.text, b) || robotsBlocks(robots.text, '\\*'));
+    add('agents', 'robots-agents', 'robots.txt laat AI-agents toe', 'middel', !blockedA.length, start.origin + '/robots.txt', blockedA.length ? 'Geblokkeerd: ' + blockedA.join(', ') : null, 'Sta ChatGPT-User, Claude-User en Perplexity-User toe in robots.txt. Die bezoeken de site alleen als een mens dat vraagt.');
+    // Weert een firewall of botbescherming agents? 401/403/429/503 of een uitdagingspagina.
+    const walled = [];
+    for (const [n, ua] of AGENTS) {
+      const r = await get(start.href, { ua });
+      if ([0, 401, 403, 429, 503].includes(r.status) || /cf-chl|challenge-platform|captcha-delivery|px-captcha|_Incapsula_/i.test(r.text || '')) walled.push(`${n}: ${r.status ? 'status ' + r.status : 'geen antwoord'}`);
+    }
+    add('agents', 'bot-toegang', 'AI-agents worden niet geweerd', 'hoog', !walled.length, start.href, walled.join('\n') || null, 'Zet ChatGPT-User, Claude-User en Perplexity-User op de toegestane lijst van de firewall of botbescherming (bijvoorbeeld Cloudflare "Verified bots").');
   }
 
   // 3. Per pagina
   const trackersSeen = new Set();
   const chromeErr = new Set(), chromeOver = new Set(); // om Firefox en WebKit tegen Chrome af te zetten
   const pageOut = [], spell = [], linkPages = new Map(); // interne link -> pagina's waar hij op staat
+  const agentSite = { contact: false, webmcp: false };
   for (const [i, url] of pages.entries()) {
     if (i === 0) emit({ ev: 'phase', key: 'meten' });
     emit({ ev: 'page', i, n: pages.length, url });
@@ -432,6 +493,20 @@ try {
       const rawText = (raw.text || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/\s+/g, ' ').length;
       add('ai', 'ssr', 'Tekst staat in de HTML, niet alleen via JavaScript', 'hoog', rawText > meta.textLen * 0.5, url, `${rawText} tekens zonder JavaScript, ${meta.textLen} met`, 'Render de inhoud op de server, zodat AI-crawlers zonder JavaScript hem lezen.');
     }
+    if (want('agents')) {
+      const ag = await p.evaluate(agentScan);
+      agentSite.contact ||= ag.contact;
+      agentSite.webmcp ||= ag.webmcp;
+      const list = (a) => a.length ? `${a.length}: ${a.slice(0, 6).join(', ')}${a.length > 6 ? ', …' : ''}` : null;
+      add('agents', 'klikbaar', 'Klikbare elementen zijn echte knoppen of links', 'hoog', !ag.fake.length, url, list(ag.fake), 'Maak van klikbare div\'s en span\'s een <button> of <a href>. Een agent leest de pagina via de toegankelijkheidsboom en ziet ze anders niet als iets om op te klikken.');
+      if (ag.fields) {
+        add('agents', 'velden', 'Invoervelden hebben een naam', 'hoog', !ag.noName.length, url, list(ag.noName), 'Geef elk veld een <label for> of aria-label. Een placeholder alleen is niet genoeg: die verdwijnt en geldt niet als naam.');
+        add('agents', 'formulier', 'Velden staan in een formulier met een verzendknop', 'middel', !ag.loose && !ag.noSubmit, url, [ag.loose && `${ag.loose} veld(en) buiten een <form>`, ag.noSubmit && `${ag.noSubmit} formulier(en) zonder verzendknop`].filter(Boolean).join('; ') || null, 'Zet velden in een <form> met een <button type="submit">, zodat een agent weet wat bij elkaar hoort en hoe je het verstuurt.');
+      }
+      if (ag.kinds) add('agents', 'autocomplete', 'Velden zeggen wat erin hoort (type en autocomplete)', 'middel', !ag.auto.length, url, ag.auto.slice(0, 6).join('\n') || null, 'Gebruik type="email" en type="tel", en autocomplete (name, email, tel, postal-code), zodat een agent of browser het formulier goed invult.');
+      add('agents', 'captcha', 'Geen CAPTCHA op de pagina', 'middel', !ag.captcha, url, ag.captcha || null, 'Een CAPTCHA houdt ook agents tegen die namens een klant iets doen. Gebruik liever een honeypot-veld of rate limiting.');
+      add('agents', 'linkteksten', 'Linkteksten zeggen waar ze heen gaan', 'laag', !ag.vague.length, url, ag.vague.length ? `${ag.vague.length}×: ${[...new Set(ag.vague)].slice(0, 5).map((t) => `"${t}"`).join(', ')}` : null, 'Vervang "lees meer" en "klik hier" door een tekst die zegt waarheen, of geef de link een aria-label.');
+    }
     if (want('schermen')) {
       add('schermen', 'viewport', 'Viewport-instelling voor mobiel', 'hoog', /width=device-width/.test(meta.viewport), url, null, 'Voeg <meta name="viewport" content="width=device-width, initial-scale=1"> toe.');
       for (const w of [375, 768]) {
@@ -463,6 +538,11 @@ try {
     }
     pageOut.push({ url, status, title: meta.title, shot });
     await p.close();
+  }
+
+  if (want('agents') && pageOut.length) {
+    add('agents', 'contact', 'Contactgegevens zijn machineleesbaar', 'middel', agentSite.contact, start.href, null, 'Zet telefoon en e-mail in een tel:- en mailto:-link, of in JSON-LD (Organization met telephone, email of contactPoint).');
+    add('agents', 'webmcp', 'De site biedt acties aan voor agents (WebMCP)', 'laag', agentSite.webmcp, start.href, null, 'Bied belangrijke acties (zoeken, afspraak maken, contact) aan als WebMCP-tool: een <form toolname="…" tooldescription="…"> of navigator.modelContext.registerTool().');
   }
 
   // Interne links: elke unieke link één keer, als één check voor de hele site.

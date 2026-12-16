@@ -31,6 +31,21 @@ class Run extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Tests die al een kwartier niets meer melden, zijn onderbroken: de worker werd gestopt of de server
+     * herstartte midden in de test. Zonder dit blijven ze voor altijd op "bezig" staan.
+     * ponytail: bij het openen van een scherm in plaats van een cron; de langste stap (Lighthouse, één pagina) duurt minuten, niet een kwartier.
+     */
+    public static function opruimen(): void
+    {
+        foreach (self::where('status', 'bezig')->get() as $run) {
+            $laatst = collect($run->log)->last()[0] ?? $run->updated_at;
+            if (now()->subMinutes(15)->isAfter($laatst)) {
+                $run->update(['status' => 'mislukt', 'phase' => null, 'error' => 'De test is onderbroken, waarschijnlijk doordat de server herstartte. Start hem opnieuw.']);
+            }
+        }
+    }
+
     /** Regels voor een nieuwe test (startformulier en MCP). */
     public static function rules(): array
     {
@@ -44,6 +59,12 @@ class Run extends Model
             'noindex' => ['boolean'],
             'extra' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    /** Lijkt een testomgeving (zelfde regel als lijktTest in start.tsx). Niet elke .dev: dat is ook een gewoon domein. */
+    public static function lijktTest(string $url): bool
+    {
+        return (bool) preg_match('/(^|\.)(draad\.dev|localhost)$|\.(test|local|localhost)$|^(staging|stage|acc|acceptatie|dev|test|tst|preview|demo)[.-]|^\d+\.\d+\.\d+\.\d+$/i', (string) parse_url($url, PHP_URL_HOST));
     }
 
     /** Nieuwe test aanmaken en in de wachtrij zetten; $data zoals gevalideerd met rules(). */
@@ -113,11 +134,11 @@ class Run extends Model
             return false;
         }
         $uitz = Uitzondering::voor($this->url);
-        $score = Score::calculate(Uitzondering::filterChecks($this->result['checks'], $uitz), $this->themes, (bool) $this->noindex);
+        $score = Score::calculate(Uitzondering::filterChecks($this->result['checks'], $uitz), $this->themes, (bool) $this->noindex, $this->created_at);
         $result = [...$this->result, ...$score];
         // Voor en na: het voor-adres telt met de uitzonderingen van het na-adres (zelfde paden), anders lijkt een uitzondering "opgelost".
         if (isset($result['voor']['checks'])) {
-            $v = Score::calculate(Uitzondering::filterChecks($result['voor']['checks'], $uitz), $this->themes, (bool) $this->noindex);
+            $v = Score::calculate(Uitzondering::filterChecks($result['voor']['checks'], $uitz), $this->themes, (bool) $this->noindex, $this->created_at);
             $result['voor'] = [...$result['voor'], 'score' => $v['total'], 'themes' => $v['themes'], 'findings' => $v['findings']];
         }
         $this->update(['score' => $score['total'], 'result' => $result]);

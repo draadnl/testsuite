@@ -69,3 +69,14 @@ it('vinkt een pagina af, en een hertest die het nog vindt zet hem terug op niet 
     $this->post("/tests/{$run->id}/afvinken", ['theme' => 'werking', 'check_id' => 'h1', 'paths' => ['https://example.com/a'], 'aan' => false]);
     expect($pages($run)[0])->not->toHaveKey('vink');
 });
+
+it('zet een test die een kwartier niets meldt op mislukt', function () {
+    $this->actingAs(User::factory()->create());
+    $run = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'bezig', 'log' => [[now()->subMinutes(20)->toIso8601String(), 'browsers']]]);
+    $vers = Run::create(['url' => 'https://example.com', 'type' => 'pagina', 'themes' => ['werking'], 'status' => 'bezig', 'log' => [[now()->subMinutes(2)->toIso8601String(), 'meten:0']]]);
+
+    $this->get("/tests/{$run->id}")->assertOk();
+
+    expect($run->fresh()->status)->toBe('mislukt')->and($run->fresh()->error)->toContain('onderbroken')
+        ->and($vers->fresh()->status)->toBe('bezig');
+});

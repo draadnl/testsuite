@@ -150,6 +150,7 @@ legend{padding:0;margin-bottom:.75rem}
 .r-meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r-meta span{font-size:.8rem;color:var(--muted)}
 .mcp-card{display:grid;gap:.75rem}
+.auto-hint{color:var(--accent-ink);font-weight:600}
 .mcp-steps{margin:0;padding-left:1.15rem;display:grid;gap:.9rem;font-size:.92rem;color:var(--on-dark-muted)}
 .mcp-steps b{color:var(--on-dark)}
 .mcp-steps .kopieer{margin:.4rem 0}
