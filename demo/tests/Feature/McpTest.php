@@ -5,6 +5,7 @@ use App\Mcp\Tools\Afvinken;
 use App\Mcp\Tools\Hertest;
 use App\Mcp\Tools\Start;
 use App\Mcp\Tools\Tests;
+use App\Mcp\Tools\Wacht;
 use App\Mcp\Tools\Werklijst;
 use App\Models\Run;
 use App\Models\User;

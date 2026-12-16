@@ -207,7 +207,7 @@ class RunController extends Controller
         $findings = $run->metVinkjes($findings);
 
         return Inertia::render('testsuite/run', [
-            'run' => $run->only(['id', 'url', 'voor_url', 'design_url', 'type', 'themes', 'status', 'phase', 'pages', 'log', 'score', 'error', 'noindex', 'created_at']) + ['door' => $run->user?->name,
+            'run' => $run->only(['id', 'url', 'voor_url', 'design_url', 'type', 'themes', 'status', 'phase', 'pages', 'log', 'score', 'error', 'noindex', 'created_at', 'finished_at']) + ['door' => $run->user?->name,
                 'result' => $run->result ? [...collect($run->result)->except(['checks', 'voor'])->all(), 'findings' => [...$findings, ...$solved]] : null,
             ],
             'themes' => self::themeList(),

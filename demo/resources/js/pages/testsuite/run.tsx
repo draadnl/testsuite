@@ -70,6 +70,7 @@ type Run = {
     error: string | null;
     noindex: boolean;
     created_at: string;
+    finished_at?: string | null;
 };
 type Earlier = {
     id: number;
@@ -129,13 +130,32 @@ const STN: Record<St, string> = {
 export default function RunPage(props: Props) {
     const { run } = props;
     const running = run.status === "wachtrij" || run.status === "bezig";
+    // keepAlive: ook doorverversen als het tabblad op de achtergrond staat.
     const { stop } = usePoll(
         1500,
         { only: ["run", "previous", "voor", "history"] },
-        { autoStart: running },
+        { autoStart: running, keepAlive: true },
     );
+    const was = useRef(running);
     useEffect(() => {
+        if (was.current && !running) {
+            // Net klaar: alles opnieuw laden (werklijst, eerdere tests, spelling), en een melding als je ergens anders zit.
+            router.reload();
+            if ("Notification" in window && Notification.permission === "granted" && (document.hidden || !document.hasFocus())) {
+                const ok = run.status === "klaar";
+                const n = new Notification(ok ? `Test klaar: ${host(run.url)}` : `Test ${run.status}: ${host(run.url)}`, {
+                    body: ok ? (run.score != null ? `Score ${run.score}. Klik om het rapport te openen.` : "Klik om het rapport te openen.") : run.error ?? "",
+                    icon: "/favicon.svg",
+                    tag: `test-${run.id}`,
+                });
+                n.onclick = () => {
+                    window.focus();
+                    n.close();
+                };
+            }
+        }
         if (!running) stop();
+        was.current = running;
     }, [running, stop]);
 
     return (
@@ -183,6 +203,20 @@ export default function RunPage(props: Props) {
 }
 
 /** Test afbreken, na bevestiging. De runner stopt binnen een paar seconden; daarna kun je hem aangepast opnieuw starten. */
+/** Desktopmelding als de test klaar is. Toestemming vragen mag alleen na een klik; werkt zolang dit tabblad open is. */
+function Melding() {
+    const kan = typeof window !== "undefined" && "Notification" in window;
+    const [perm, setPerm] = useState(kan ? Notification.permission : "denied");
+    if (!kan) return null;
+    if (perm === "granted") return <span className="rh-melding">Je krijgt een melding als hij klaar is. Laat dit tabblad open.</span>;
+    if (perm === "denied") return <span className="rh-melding">Meldingen staan uit in je browser.</span>;
+    return (
+        <button type="button" className="rh-stop" onClick={() => Notification.requestPermission().then(setPerm)}>
+            Meld mij als hij klaar is
+        </button>
+    );
+}
+
 function Stoppen({ id, queued }: { id: number; queued: boolean }) {
     const ref = useRef<HTMLDialogElement>(null);
     const [busy, setBusy] = useState(false);
@@ -425,6 +459,7 @@ function Busy({ run, themes }: Props) {
                     <span>
                         Je kunt dit scherm sluiten. Het rapport verschijnt hier vanzelf. {skipped.length ? `Overgeslagen: ${skipped.join(", ")}.` : ""}
                     </span>
+                    <Melding />
                     <Stoppen id={run.id} queued={queued} />
                 </div>
             </div>
@@ -788,6 +823,13 @@ function Report({
                         <div>
                             <dt>Thema's</dt>
                             <dd>{themesLabel(run.themes, themes)}</dd>
+                        </div>
+                        <div>
+                            <dt>Gestart</dt>
+                            <dd className="num">
+                                {time(run.created_at)}
+                                {run.finished_at && ` · ${Math.max(1, Math.round((+new Date(run.finished_at) - +new Date(run.created_at)) / 60000))} min`}
+                            </dd>
                         </div>
                         {run.door && (
                             <div>
