@@ -4,6 +4,7 @@ namespace App\Mcp\Servers;
 
 use App\Mcp\Tools\Afvinken;
 use App\Mcp\Tools\Hertest;
+use App\Mcp\Tools\Start;
 use App\Mcp\Tools\Status;
 use App\Mcp\Tools\Tests;
 use App\Mcp\Tools\Werklijst;
@@ -25,6 +26,7 @@ class TestsuiteServer extends Server
         Tests::class,
         Werklijst::class,
         Afvinken::class,
+        Start::class,
         Hertest::class,
         Status::class,
     ];

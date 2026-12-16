@@ -1,7 +1,7 @@
 import { Head, Link, router, usePoll } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 import PagesStage from "@/components/pages-stage";
-import {
+import { Kopieer,
     Counter,
     day,
     Dots,
@@ -818,11 +818,15 @@ function Report({
 
             {claude && (
                 <div className="claude-panel">
-                    <b>Claude opent met dit rapport</b>
+                    <b>Los de werklijst op met Claude</b>
                     <p className="small">
-                        Via de MCP-koppeling leest je eigen Claude het rapport.
-                        Claude verandert het cijfer en de bevindingen nooit.
-                        Deze koppeling komt later.
+                        Open Claude Code in de code van deze site en plak dit. Claude leest de werklijst,
+                        past de code aan en vinkt per pagina af wat hij oploste. Na de deploy start hij een
+                        hertest; die bepaalt wat echt is opgelost. Het cijfer verandert Claude nooit.
+                    </p>
+                    <Kopieer text={`Haal met de testsuite de werklijst van test ${run.id} (${host(run.url)}) op, los de bevindingen op in deze code en vink af wat je hebt opgelost. Start een hertest als ik zeg dat het live staat.`} />
+                    <p className="small">
+                        Nog niet gekoppeld? Op de <Link href="/">startpagina</Link> staat hoe.
                     </p>
                 </div>
             )}

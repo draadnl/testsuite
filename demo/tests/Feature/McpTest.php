@@ -3,6 +3,7 @@
 use App\Mcp\Servers\TestsuiteServer;
 use App\Mcp\Tools\Afvinken;
 use App\Mcp\Tools\Hertest;
+use App\Mcp\Tools\Start;
 use App\Mcp\Tools\Tests;
 use App\Mcp\Tools\Werklijst;
 use App\Models\Run;
@@ -23,6 +24,15 @@ it('leest de werklijst, vinkt af en start een hertest via de MCP', function () {
     TestsuiteServer::actingAs($user)->tool(Hertest::class, ['test' => $run->id])->assertOk();
 
     expect(Run::count())->toBe(2)->and(Run::latest('id')->first()->user_id)->toBe($user->id);
+});
+
+it('start een nieuwe test via de MCP, met alle thema\'s als je er geen kiest', function () {
+    Queue::fake();
+    $user = User::factory()->create();
+    TestsuiteServer::actingAs($user)->tool(Start::class, ['url' => 'https://example.com', 'type' => 'steekproef'])->assertOk();
+    TestsuiteServer::actingAs($user)->tool(Start::class, ['url' => 'geen-adres', 'type' => 'steekproef'])->assertHasErrors();
+    $run = Run::sole();
+    expect($run->user_id)->toBe($user->id)->and($run->themes)->toContain('werking')->not->toContain('ontwerp');
 });
 
 it('laat /mcp niet toe zonder sleutel', function () {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { Counter, host, label, Pijl, day, TYPE, themesLabel, type Theme } from '@/components/testsuite';
+import { Counter, host, Kopieer, label, Pijl, day, TYPE, themesLabel, type Theme } from '@/components/testsuite';
 
 type Recent = { id: number; url: string; type: string; themes: string[]; status: string; score: number | null; created_at: string };
 
@@ -207,11 +207,23 @@ export default function Start({ themes, recent, copy }: { themes: Theme[]; recen
                         <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
                             Of via je eigen Claude
                         </span>
-                        <p>De suite zit via een MCP-koppeling in Claude, achter dezelfde Google-login.</p>
-                        <code>"Pak de testsuite en doe een steekproef op www.test.nl"</code>
-                        <p className="small" style={{ color: 'var(--on-dark-muted)' }}>
-                            Komt later.
-                        </p>
+                        <p>Koppel de testsuite één keer aan Claude. Daarna start, leest en hertest Claude tests voor je, en vinkt af wat hij oplost.</p>
+                        <ol className="mcp-steps">
+                            <li>
+                                <b>Claude Code</b>: plak dit in je terminal.
+                                <Kopieer mono text={`claude mcp add --transport http -s user testsuite ${location.origin}/mcp`} />
+                                Typ daarna <code className="inl">/mcp</code>, kies <i>testsuite</i> en dan <i>Authenticate</i>.
+                            </li>
+                            <li>
+                                <b>Claude-app of claude.ai</b>: Instellingen → Connectors → Eigen connector toevoegen, met dit adres.
+                                <Kopieer mono text={`${location.origin}/mcp`} />
+                            </li>
+                            <li>Je logt in via Studio. Klik daarna op <i>Toestaan</i>.</li>
+                        </ol>
+                        <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
+                            Probeer daarna
+                        </span>
+                        <Kopieer text="Doe met de testsuite een steekproef op https://www.draad.nl" />
                     </div>
                 </aside>
             </div>

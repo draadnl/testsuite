@@ -7,6 +7,7 @@ use App\Support\Score;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class Run extends Model
 {
@@ -28,6 +29,45 @@ class Run extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Regels voor een nieuwe test (startformulier en MCP). */
+    public static function rules(): array
+    {
+        return [
+            'url' => ['required', 'url:http,https', 'max:500'],
+            'type' => ['required', Rule::in(['pagina', 'steekproef', 'volledig', 'voorna'])],
+            'design_url' => ['nullable', 'url:http,https', 'max:500'],
+            'url2' => ['exclude_unless:type,voorna', 'required', 'url:http,https', 'max:500', 'different:url'],
+            'themes' => ['required', 'array', 'min:1'],
+            'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART))],
+            'noindex' => ['boolean'],
+            'extra' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /** Nieuwe test aanmaken en in de wachtrij zetten; $data zoals gevalideerd met rules(). */
+    public static function start(array $data, User $door): self
+    {
+        // Voor en na: het na-adres (url2) is de test, het eerste adres de vergelijking.
+        if ($data['type'] === 'voorna') {
+            [$data['url'], $data['voor_url']] = [$data['url2'], $data['url']];
+        }
+        unset($data['url2']);
+        // Hoort niet vindbaar te zijn: Google en AI hoeven niet getest.
+        if ($data['noindex'] ?? false) {
+            $data['themes'] = array_values(array_diff($data['themes'], Score::NOINDEX));
+            abort_if(! $data['themes'], 422, 'Kies minstens één ander thema.');
+        }
+        // Zonder ontwerp vervalt het thema Ontwerp; met ontwerp telt het mee.
+        if ($data['design_url'] ?? null) {
+            $data['themes'][] = 'ontwerp';
+        }
+        $data['extra'] = array_slice(array_values(array_filter(array_map('trim', explode(',', $data['extra'] ?? '')))), 0, 5);
+        $run = self::create([...$data, 'user_id' => $door->id]);
+        RunTest::dispatch($run);
+
+        return $run;
     }
 
     /** Zelfde test opnieuw, met dezelfde instellingen (scherm en MCP). */

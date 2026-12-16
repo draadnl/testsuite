@@ -1,3 +1,4 @@
+import { useState } from 'react';
 // Gedeelde stukjes voor de testsuite-schermen (zelfde als de mockup).
 
 const G: Record<string, string[]> = {
@@ -109,3 +110,19 @@ export const initials = (name: string | null | undefined) => {
 
     return w.length ? (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase() : '–';
 };
+
+/** Tekst met een kopieerknop (installatieregel, voorbeeldvraag voor Claude). */
+export function Kopieer({ text, mono = false }: { text: string; mono?: boolean }) {
+    const [ok, setOk] = useState(false);
+    return (
+        <div className={'kopieer' + (mono ? ' mono' : '')}>
+            <code>{text}</code>
+            <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(text).then(() => (setOk(true), setTimeout(() => setOk(false), 1500)))}
+            >
+                {ok ? 'Gekopieerd' : 'Kopieer'}
+            </button>
+        </div>
+    );
+}

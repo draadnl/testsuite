@@ -150,6 +150,16 @@ legend{padding:0;margin-bottom:.75rem}
 .r-meta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .r-meta span{font-size:.8rem;color:var(--muted)}
 .mcp-card{display:grid;gap:.75rem}
+.mcp-steps{margin:0;padding-left:1.15rem;display:grid;gap:.9rem;font-size:.92rem;color:var(--on-dark-muted)}
+.mcp-steps b{color:var(--on-dark)}
+.mcp-steps .kopieer{margin:.4rem 0}
+.mcp-card code.inl{display:inline;padding:.1rem .35rem;font:500 .85em ui-monospace,SFMono-Regular,Menlo,monospace}
+.kopieer{display:flex;align-items:stretch;gap:.4rem;min-width:0}
+.kopieer code{flex:1;min-width:0;overflow-wrap:anywhere}
+.kopieer.mono code{font:500 .8rem/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
+.kopieer button{flex:none;font:600 .78rem var(--sans);padding:0 .8rem;border-radius:.5rem;border:1px solid currentColor;background:transparent;color:inherit;cursor:pointer;opacity:.85}
+.kopieer button:hover{opacity:1}
+.claude-panel .kopieer code{display:block;background:#fff;border-radius:.5rem;padding:.75rem;font-size:.88rem}
 .mcp-card code{display:block;background:#ffffff14;border-radius:.5rem;padding:.75rem;font:500 .9rem var(--sans);color:var(--on-dark)}
 
 /* ---------- BEZIG ---------- */

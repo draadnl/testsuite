@@ -2,14 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Jobs\RunTest;
 use App\Models\Run;
 use App\Models\Uitzondering;
 use App\Support\Score;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class RunController extends Controller
@@ -48,16 +46,7 @@ class RunController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'url' => ['required', 'url:http,https', 'max:500'],
-            'type' => ['required', Rule::in(['pagina', 'steekproef', 'volledig', 'voorna'])],
-            'design_url' => ['nullable', 'url:http,https', 'max:500'],
-            'url2' => ['exclude_unless:type,voorna', 'required', 'url:http,https', 'max:500', 'different:url'],
-            'themes' => ['required', 'array', 'min:1'],
-            'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART))],
-            'noindex' => ['boolean'],
-            'extra' => ['nullable', 'string', 'max:500'],
-        ], [
+        $data = $request->validate(Run::rules(), [
             'url.url' => 'Vul een volledig adres in, met https://.',
             'themes.required' => 'Kies minstens één thema.',
             'url2.required' => 'Vul het tweede adres in.',
@@ -65,24 +54,7 @@ class RunController extends Controller
             'url2.url' => 'Vul een volledig adres in, met https://.',
             'url2.different' => 'Het tweede adres moet anders zijn dan het eerste.',
         ]);
-        // Voor en na: het na-adres (url2) is de test, het eerste adres de vergelijking.
-        if ($data['type'] === 'voorna') {
-            [$data['url'], $data['voor_url']] = [$data['url2'], $data['url']];
-        }
-        unset($data['url2']);
-        // Hoort niet vindbaar te zijn: Google en AI hoeven niet getest.
-        if ($data['noindex'] ?? false) {
-            $data['themes'] = array_values(array_diff($data['themes'], Score::NOINDEX));
-            abort_if(! $data['themes'], 422, 'Kies minstens één ander thema.');
-        }
-        // Zonder ontwerp vervalt het thema Ontwerp; met ontwerp telt het mee.
-        if ($data['design_url'] ?? null) {
-            $data['themes'][] = 'ontwerp';
-        }
-
-        $data['extra'] = array_slice(array_values(array_filter(array_map('trim', explode(',', $data['extra'] ?? '')))), 0, 5);
-        $run = Run::create([...$data, 'user_id' => $request->user()->id]);
-        RunTest::dispatch($run);
+        $run = Run::start($data, $request->user());
 
         return to_route('runs.show', $run);
     }
