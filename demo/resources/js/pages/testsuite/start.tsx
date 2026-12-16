@@ -220,10 +220,6 @@ export default function Start({ themes, recent, copy }: { themes: Theme[]; recen
                             </li>
                             <li>Je logt in via Studio. Klik daarna op <i>Toestaan</i>.</li>
                         </ol>
-                        <span className="kicker" style={{ color: 'var(--on-dark-muted)' }}>
-                            Probeer daarna
-                        </span>
-                        <Kopieer text="Doe met de testsuite een steekproef op https://www.draad.nl" />
                     </div>
                 </aside>
             </div>
