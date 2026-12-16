@@ -6,7 +6,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
+use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -36,6 +38,7 @@ class AppServiceProvider extends ServiceProvider
         // Sleutel verloopt na een uur; Claude ververst zelf. Na 30 dagen niet gebruikt opnieuw koppelen.
         Passport::tokensExpireIn(now()->addHour());
         Passport::refreshTokensExpireIn(now()->addDays(30));
+        Gate::define('analyse', fn (User $u) => in_array(strtolower($u->email), config('testsuite.beheerders'), true));
         RateLimiter::for('mcp', fn (Request $r) => Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('mcp-oauth', fn (Request $r) => Limit::perMinute(20)->by($r->ip()));
     }

@@ -5,7 +5,7 @@ import "../../css/testsuite.css";
 
 export default function TestsuiteLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage<{
-        auth: { user: { name: string; email: string } | null };
+        auth: { user: { name: string; email: string } | null; beheer?: boolean };
     }>();
     const user = props.auth.user;
     const current =
@@ -15,13 +15,15 @@ export default function TestsuiteLayout({ children }: { children: ReactNode }) {
               ? "checks"
               : url.startsWith("/tests/")
                 ? "test"
-                : "tests";
+                : url.startsWith("/analyse")
+                  ? "analyse"
+                  : "tests";
 
     // Open uitklaplijsten sluiten bij een klik ernaast, zoals in de mockup.
     useEffect(() => {
         const close = (e: MouseEvent) =>
             document
-                .querySelectorAll<HTMLDetailsElement>(".msel[open]")
+                .querySelectorAll<HTMLDetailsElement>(".msel[open], .who[open]")
                 .forEach(
                     (d) => !d.contains(e.target as Node) && (d.open = false),
                 );
@@ -78,24 +80,27 @@ export default function TestsuiteLayout({ children }: { children: ReactNode }) {
                         </nav>
                     )}
                     {user && (
-                        <div className="who">
-                            <Link
-                                href="/logout"
-                                method="post"
-                                as="button"
-                                className="linkbtn who-out"
-                            >
-                                Uitloggen
-                            </Link>
-                            <span
-                                className="avatar"
-                                role="img"
-                                aria-label={user.name}
-                                title={`${user.name} (${user.email})`}
-                            >
-                                {initials(user.name)}
-                            </span>
-                        </div>
+                        <details className="who">
+                            <summary aria-label={`Menu van ${user.name}`}>
+                                <span className="avatar" aria-hidden="true">
+                                    {initials(user.name)}
+                                </span>
+                            </summary>
+                            <div className="who-pop">
+                                <div className="who-me">
+                                    <b>{user.name}</b>
+                                    <span>{user.email}</span>
+                                </div>
+                                {props.auth.beheer && (
+                                    <Link href="/analyse" aria-current={url.startsWith("/analyse") ? "page" : undefined}>
+                                        Analyse
+                                    </Link>
+                                )}
+                                <Link href="/logout" method="post" as="button">
+                                    Uitloggen
+                                </Link>
+                            </div>
+                        </details>
                     )}
                 </div>
             </header>

@@ -14,6 +14,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/', [RunController::class, 'create'])->name('home');
     Route::get('/tests', [RunController::class, 'index'])->name('runs.index');
+    Route::get('/analyse', App\Http\Controllers\AnalyseController::class)->middleware('can:analyse')->name('analyse');
     Route::get('/checks', fn () => Inertia\Inertia::render('testsuite/checks', [
         'themes' => collect(App\Support\Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'available' => ! in_array($key, App\Support\Score::NOT_BUILT), 'checks' => App\Support\Checks::LIST[$key] ?? []])->values(),
         'sources' => App\Support\Checks::SOURCES,

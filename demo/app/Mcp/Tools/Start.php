@@ -31,7 +31,7 @@ class Start extends Tool
         if (($data['noindex'] ?? false) && ! array_diff($data['themes'], Score::NOINDEX)) {
             return Response::error('Met noindex vallen Google en AI weg; kies minstens één ander thema.');
         }
-        $run = Run::start($data, $request->user());
+        $run = Run::start($data, $request->user(), 'mcp');
 
         return Response::json(['test' => $run->id, 'status' => 'wachtrij', 'themas' => $run->themes, 'link' => route('runs.show', $run)]);
     }

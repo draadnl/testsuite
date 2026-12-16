@@ -44,3 +44,9 @@ it('start een nieuwe test via de MCP, met alle thema\'s als je er geen kiest', f
 it('laat /mcp niet toe zonder sleutel', function () {
     $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized();
 });
+
+it('toont de analyse alleen aan beheerders', function () {
+    config(['testsuite.beheerders' => ['baas@draad.nu']]);
+    $this->actingAs(App\Models\User::factory()->create(['email' => 'ander@draad.nu']))->get('/analyse')->assertForbidden();
+    $this->actingAs(App\Models\User::factory()->create(['email' => 'Baas@draad.nu']))->get('/analyse')->assertOk();
+});

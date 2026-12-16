@@ -87,7 +87,7 @@ class Run extends Model
     }
 
     /** Nieuwe test aanmaken en in de wachtrij zetten; $data zoals gevalideerd met rules(). */
-    public static function start(array $data, User $door): self
+    public static function start(array $data, User $door, string $via = 'scherm'): self
     {
         // Voor en na: het na-adres (url2) is de test, het eerste adres de vergelijking.
         if ($data['type'] === 'voorna') {
@@ -104,16 +104,16 @@ class Run extends Model
             $data['themes'][] = 'ontwerp';
         }
         $data['extra'] = array_slice(array_values(array_filter(array_map('trim', explode(',', $data['extra'] ?? '')))), 0, 5);
-        $run = self::create([...$data, 'user_id' => $door->id]);
+        $run = self::create([...$data, 'user_id' => $door->id, 'via' => $via]);
         RunTest::dispatch($run);
 
         return $run;
     }
 
     /** Zelfde test opnieuw, met dezelfde instellingen (scherm en MCP). */
-    public function hertest(User $door): self
+    public function hertest(User $door, string $via = 'scherm'): self
     {
-        $new = self::create([...$this->only(['url', 'voor_url', 'design_url', 'type', 'themes', 'noindex', 'extra']), 'user_id' => $door->id]);
+        $new = self::create([...$this->only(['url', 'voor_url', 'design_url', 'type', 'themes', 'noindex', 'extra']), 'user_id' => $door->id, 'via' => $via]);
         RunTest::dispatch($new);
 
         return $new;

@@ -22,7 +22,7 @@ class Hertest extends Tool
         if (! $run) {
             return Response::error('Die test bestaat niet.');
         }
-        $new = $run->hertest($request->user());
+        $new = $run->hertest($request->user(), 'mcp');
 
         return Response::json(['test' => $new->id, 'status' => 'wachtrij', 'link' => route('runs.show', $new)]);
     }
