@@ -263,13 +263,31 @@ details[open] .chev{transform:rotate(-135deg)}
 .stat span:last-child{font-size:.82rem;color:var(--muted);max-width:16ch;line-height:1.3}
 
 /* ---------- RAPPORT: cockpit ---------- */
-.rhead{display:flex;flex-wrap:wrap;gap:1rem 2rem;align-items:end;justify-content:space-between}
-.rmeta{display:grid;gap:.6rem}
-.meta-line{display:flex;flex-wrap:wrap;gap:.4rem .9rem;align-items:center;font-size:.88rem;color:var(--muted)}
-.actions{display:flex;flex-wrap:wrap;gap:.5rem}
-.rhead .btn-line{border-color:var(--fg)}
-.rhead .btn-line:hover{background:var(--fg);color:var(--canvas);border-color:var(--fg)}
+/* Rapportkop: soort en datum, de site groot, knoppen rechts op de onderkant van de titel; eronder één regel feiten. */
+.rhead{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"meta actions" "foot foot";gap:1.25rem 2.5rem;align-items:end}
+@media (max-width:56rem){.rhead{grid-template-columns:1fr;grid-template-areas:"meta" "actions" "foot"}}
+.rmeta{grid-area:meta;display:grid;gap:.5rem;min-width:0}
+.rmeta h1{overflow-wrap:anywhere}
+.rh-kicker{display:flex;flex-wrap:wrap;gap:.2rem .6rem;font-size:.8rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.rh-kicker b{color:var(--accent-ink)}
+.rh-kicker span::before{content:"·";margin-right:.6rem;color:var(--line)}
+.actions{grid-area:actions;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding-bottom:.35rem}
 .rhead .btn-accent:hover{background:var(--fg)}
+.seg-links{display:inline-flex;height:2.5rem;border:2px solid var(--fg);border-radius:999px;overflow:hidden}
+.seg-links a{display:inline-flex;align-items:center;padding:0 1rem;font-weight:600;font-size:.9rem;color:var(--fg);text-decoration:none;transition:background .2s var(--ease),color .2s var(--ease)}
+.seg-links a+a{border-left:2px solid var(--fg)}
+.seg-links a:hover{background:var(--fg);color:var(--canvas)}
+.rp-foot{grid-area:foot;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem 1.5rem;padding-top:1rem;border-top:1px solid var(--line)}
+.rh-facts{display:flex;flex-wrap:wrap;gap:.75rem 0;margin:0;min-width:0}
+.rh-facts>div{display:grid;gap:.1rem;padding:0 1.5rem;border-left:1px solid var(--line);min-width:0}
+.rh-facts>div:first-child{padding-left:0;border-left:0}
+.rh-facts dt{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.rh-facts dd{margin:0;font-weight:600;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22rem}
+.rh-facts a{color:var(--fg);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.rh-facts a:hover{color:var(--accent-ink);text-decoration-color:currentColor}
+@media (max-width:36rem){.rh-facts>div{padding:0 1rem}}
+.rh-del{background:none;border:0;padding:.25rem 0;font:600 .85rem var(--sans);color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rh-del:hover{color:var(--accent-ink)}
 .a-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;align-items:start}
 .a-score{grid-column:span 4;display:grid;gap:1.1rem;align-self:stretch;align-content:space-between}
 .a-themes{grid-column:span 8;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}

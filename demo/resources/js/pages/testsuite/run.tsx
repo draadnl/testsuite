@@ -181,7 +181,7 @@ export default function RunPage(props: Props) {
 }
 
 /** Verwijderen via een eigen dialoog (native <dialog>: focus blijft erin, Esc sluit). */
-function Verwijder({ id }: { id: number }) {
+function Verwijder({ id, className = "btn btn-line btn-sm" }: { id: number; className?: string }) {
     const ref = useRef<HTMLDialogElement>(null);
     const [busy, setBusy] = useState(false);
 
@@ -189,7 +189,7 @@ function Verwijder({ id }: { id: number }) {
         <>
             <button
                 type="button"
-                className="btn btn-line btn-sm"
+                className={className}
                 onClick={() => ref.current?.showModal()}
             >
                 Verwijderen
@@ -688,26 +688,10 @@ function Report({
         <>
             <div className="rhead">
                 <div className="rmeta">
-                    <div className="meta-line">
-                        <span className="pill-acc">{TYPE[run.type]}</span>
-                        <span>
-                            {pageCount} pagina{pageCount === 1 ? "" : "'s"}
-                        </span>
+                    <p className="rh-kicker">
+                        <b>{TYPE[run.type]}</b>
                         <span>{longDay(run.created_at)}</span>
-                        {run.door && <span>door {run.door}</span>}
-                        <span>{themesLabel(run.themes, themes)}</span>
-                        {run.design_url && (
-                            <a
-                                href={run.design_url}
-                                target="_blank"
-                                rel="noreferrer"
-                            >
-                                Ontwerp:{" "}
-                                {host(run.design_url) +
-                                    path(run.design_url).replace(/\/$/, "")}
-                            </a>
-                        )}
-                    </div>
+                    </p>
                     {voor ? (
                         <>
                             <h1 className="vn-h1">
@@ -735,29 +719,47 @@ function Report({
                     )}
                 </div>
                 <div className="actions">
-                    <button
-                        className="btn btn-accent btn-sm"
-                        type="button"
-                        aria-expanded={claude}
-                        onClick={() => setClaude(!claude)}
-                    >
-                        Loop dit rapport door met Claude <Pijl />
+                    <span className="seg-links">
+                        <a href={`/tests/${run.id}/rapport.pdf`} title="Volledig rapport, met interne velden">
+                            Pdf
+                        </a>
+                        <a href={`/tests/${run.id}/rapport.pdf?klant=1`} title="Zonder interne velden, om naar de klant te mailen">
+                            Klant-pdf
+                        </a>
+                    </span>
+                    <button className="btn btn-accent btn-sm" type="button" aria-expanded={claude} onClick={() => setClaude(!claude)}>
+                        Loop door met Claude <Pijl />
                     </button>
-                    <a
-                        className="btn btn-line btn-sm"
-                        href={`/tests/${run.id}/rapport.pdf`}
-                        title="Volledig rapport, met interne velden"
-                    >
-                        Pdf
-                    </a>
-                    <a
-                        className="btn btn-line btn-sm"
-                        href={`/tests/${run.id}/rapport.pdf?klant=1`}
-                        title="Zonder interne velden, om naar de klant te sturen"
-                    >
-                        Klant-pdf
-                    </a>
-                    <Verwijder id={run.id} />
+                </div>
+                <div className="rp-foot">
+                    <dl className="rh-facts">
+                        <div>
+                            <dt>Pagina's</dt>
+                            <dd className="num">{pageCount}</dd>
+                        </div>
+                        <div>
+                            <dt>Thema's</dt>
+                            <dd>{themesLabel(run.themes, themes)}</dd>
+                        </div>
+                        {run.door && (
+                            <div>
+                                <dt>Door</dt>
+                                <dd>{run.door}</dd>
+                            </div>
+                        )}
+                        {run.design_url && (
+                            <div>
+                                <dt>Ontwerp</dt>
+                                <dd>
+                                    {/* Alleen het pad: "studio-plopbol/website/v2", de rest staat in de tooltip. */}
+                                    <a href={run.design_url} target="_blank" rel="noreferrer" title={run.design_url}>
+                                        {path(run.design_url).replace(/\/(index\.html?)?$/, "").replace(/^\//, "") || host(run.design_url)} ↗
+                                    </a>
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                    <Verwijder id={run.id} className="rh-del" />
                 </div>
             </div>
 
