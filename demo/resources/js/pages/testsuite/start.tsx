@@ -215,8 +215,7 @@ export default function Start({ themes, recent, copy }: { themes: Theme[]; recen
                                 Typ daarna <code className="inl">/mcp</code>, kies <i>testsuite</i> en dan <i>Authenticate</i>.
                             </li>
                             <li>
-                                <b>Claude-app of claude.ai</b>: Instellingen → Connectors → Eigen connector toevoegen, met dit adres.
-                                <Kopieer mono text={`${location.origin}/mcp`} />
+                                <b>Claude-app of claude.ai</b>: Instellingen → Connectors → <i>Draad Testsuite</i> → Verbinden.
                             </li>
                             <li>Je logt in via Studio. Klik daarna op <i>Toestaan</i>.</li>
                         </ol>
