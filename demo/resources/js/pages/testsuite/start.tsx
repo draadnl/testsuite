@@ -89,7 +89,8 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                             <details className="msel big">
                                 <summary aria-labelledby="themeLbl">{summary}</summary>
                                 <div className="msel-pop" role="group" aria-labelledby="themeLbl">
-                                    {themes.map((t) => (
+                                    {/* Ontwerp gaat via "Vergelijk met het ontwerp" hieronder, niet als thema. */}
+                                    {themes.filter((t) => t.key !== 'ontwerp').map((t) => (
                                         <label key={t.key} className={t.available ? '' : 'off'}>
                                             <input type="checkbox" disabled={!t.available} checked={sel.includes(t.key)} onChange={() => toggle(t.key)} />
                                             <b className="nm">{t.name}</b>
@@ -118,7 +119,6 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                             <input
                                 type="checkbox"
                                 id="withDesign"
-                                disabled // ponytail: uit tot de Studio-koppeling werkt; de vergelijking zelf staat klaar.
                                 checked={withDesign}
                                 onChange={(e) => {
                                     setWithDesign(e.target.checked);
@@ -126,9 +126,9 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                 }}
                             />{' '}
                             <span>
-                                <b>Vergelijk met het ontwerp</b> <span className="small">· komt later</span>
+                                <b>Vergelijk met het ontwerp</b>
                                 <br />
-                                <span className="small">Alleen de stijl: lettertype, kleuren, knoppen en afstanden, op 375, 768 en 1440 pixels. Zonder ontwerp vervalt het thema Ontwerp.</span>
+                                <span className="small">Het HTML-ontwerp uit Studio naast de site: screenshots per pagina, stijl (lettertype, kleuren, knoppen, afstanden) en ontbrekende koppen. Telt niet mee in het totaalcijfer.</span>
                             </span>
                         </label>
                         {withDesign && (
@@ -136,7 +136,7 @@ export default function Start({ themes, recent }: { themes: Theme[]; recent: Rec
                                 <label htmlFor="design_url">Adres van het ontwerp</label>
                                 <input type="url" id="design_url" placeholder="https://" value={form.data.design_url} onChange={(e) => form.setData('design_url', e.target.value)} autoComplete="off" />
                                 <span className="hint">
-                                    Een HTML-pagina van het ontwerp, vergeleken met de eerste pagina van de test. Later haalt de suite dit zelf op uit Studio via het domein; previews achter het Studio-wachtwoord kan de suite nog niet openen.
+                                    Bijvoorbeeld https://studio.draad.nl/klant/website/v2/index.html. De suite zoekt de pagina's van het ontwerp op en koppelt ze aan dezelfde pagina's van de site.
                                 </span>
                                 {form.errors.design_url && <span className="err">{form.errors.design_url}</span>}
                             </div>

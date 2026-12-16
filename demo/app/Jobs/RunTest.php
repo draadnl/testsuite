@@ -42,6 +42,8 @@ class RunTest implements ShouldQueue
             'extra' => $run->extra ?? [],
             'noindex' => $run->noindex,
             'design' => $run->design_url,
+            // Opent previews achter het klantwachtwoord van Studio; de runner stuurt hem alleen naar Studio.
+            'designToken' => config('services.studio.preview_token'),
             'outDir' => Storage::disk('local')->path("runs/{$run->id}"),
         ];
 
@@ -64,7 +66,7 @@ class RunTest implements ShouldQueue
             'result' => [
                 ...$score, 'lighthouse' => $done['lighthouse'], 'checks' => $done['checks'], 'spelling' => $done['spelling'] ?? [],
                 // Volledige scan: hoeveel pagina's de site heeft en welke niet getest zijn.
-                'found' => $done['found'] ?? 0, 'skipped' => $done['skipped'] ?? [],
+                'found' => $done['found'] ?? 0, 'skipped' => $done['skipped'] ?? [], 'design' => $done['design'] ?? null,
                 ...($voor ? ['voor' => ['pages' => $voor['pages'], 'checks' => $voor['checks'], 'lighthouse' => $voor['lighthouse']]] : []),
             ],
             'finished_at' => now(),

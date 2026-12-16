@@ -39,3 +39,12 @@ it('laat uitgezonderde checks weg, per pagina of voor de hele site', function ()
     expect(App\Models\Uitzondering::filterChecks([$login, $home], collect([$hier])))->toBe([$home])
         ->and(App\Models\Uitzondering::filterChecks([$login, $home], collect([$overal])))->toBe([]);
 });
+
+it('laat ontwerp buiten het totaalcijfer', function () {
+    $checks = [
+        ['theme' => 'werking', 'id' => 'status', 'title' => 'x', 'sev' => 'hoog', 'pass' => true, 'where' => 'a', 'detail' => null, 'fix' => null],
+        ['theme' => 'ontwerp', 'id' => 'h1-size', 'title' => 'y', 'sev' => 'middel', 'pass' => false, 'where' => 'a', 'detail' => null, 'fix' => null],
+    ];
+    $s = Score::calculate($checks, ['werking', 'ontwerp']);
+    expect($s['total'])->toBe(100)->and($s['themes']['ontwerp'])->toBe(0);
+});

@@ -212,11 +212,59 @@ try {
   emit({ ev: 'phase', key: 'kiezen' });
   let pages = [start.href];
   for (const x of input.extra || []) { try { const u = new URL(x, start.origin); if (u.host === start.host && !pages.includes(u.href)) pages.push(u.href); } catch {} }
+  // Ontwerp uit Studio: eerst openen en de pagina's ervan verzamelen, zodat die voorrang krijgen bij het kiezen.
+  // De geheime code van Studio gaat alleen naar de host van het ontwerp, nooit naar de site of andere hosts.
+  const trim = (x) => x.replace(/^\/+|\/+$/g, '');
+  const dKey = (u) => {
+    const p = u.searchParams.get('p');
+    const k = p != null ? trim(p) : /\.html?$/.test(u.pathname) ? u.pathname.split('/').pop().replace(/\.html?$/, '') : trim(u.pathname);
+    return k === 'index' ? '' : k;
+  };
+  let dctx = null, dPages = null;
+  if (input.design && want('ontwerp')) {
+    const d0 = new URL(input.design);
+    dctx = await browser.newContext({ reducedMotion: 'reduce' });
+    await dctx.route((u) => u.host === d0.host, (route) => {
+      if (/\/beheer\/comments\./.test(route.request().url())) return route.abort(); // commentaarknop van Studio
+      return route.continue(input.designToken ? { headers: { ...route.request().headers(), 'x-screenshot-token': input.designToken } } : undefined);
+    });
+    const dp = await dctx.newPage();
+    try {
+      await dp.goto(d0.href, { waitUntil: 'load', timeout: 45000 });
+      if (/\/auth\/site\//.test(dp.url())) throw new Error('Studio vraagt om het klantwachtwoord: de suite heeft geen toegang tot dit ontwerp.');
+      await settle(dp);
+      // ?p=… (één HTML met alle pagina's), losse .html-bestanden in dezelfde map, of gewone paden.
+      const dir = d0.pathname.replace(/[^/]*$/, '');
+      dPages = new Map([[dKey(d0), d0.href]]);
+      for (const h of await dp.$$eval('a[href]', (as) => as.map((a) => a.href))) {
+        try {
+          const u = new URL(h); u.hash = '';
+          if (u.origin !== d0.origin || !u.pathname.startsWith(dir)) continue;
+          if (u.searchParams.has('p') && u.pathname !== d0.pathname) continue;
+          if (!dPages.has(dKey(u))) dPages.set(dKey(u), u.href);
+        } catch {}
+      }
+      // Dezelfde paden op de site, als ze bestaan (na doorverwijzing), vooraan in de lijst.
+      const max = input.maxPages || (input.type === 'volledig' ? 50 : 10);
+      for (const k of dPages.keys()) {
+        if (!k || pages.length >= max || input.type === 'pagina') continue; // één pagina blijft één pagina
+        const r = await get(start.origin + '/' + k);
+        if (!r.ok || !r.url) continue;
+        const u = new URL(r.url), key = u.origin + u.pathname;
+        if (u.host === start.host && !pages.some((x) => { const y = new URL(x); return y.origin + y.pathname === key; })) pages.push(key);
+      }
+    } catch (e) {
+      add('ontwerp', 'laden', 'Ontwerp is te openen', 'kritiek', false, input.design, String(e.message).split('\n')[0].slice(0, 200), 'Controleer het ontwerp-adres. Achter het klantwachtwoord heeft de suite STUDIO_PREVIEW_TOKEN nodig.');
+      dPages = null;
+    }
+    await dp.close();
+  }
   if (input.type === 'steekproef') {
     await page.goto(start.href, { waitUntil: 'domcontentloaded', timeout: 30000 });
     const links = await page.$$eval('a[href]', (as) => as.map((a) => a.href));
     const seen = new Set(pages.map((u) => { const x = new URL(u); return x.origin + x.pathname; }));
     for (const l of links) {
+      if (pages.length >= (input.maxPages || 10)) break;
       try {
         const u = new URL(l);
         if (u.host !== start.host || /\.(pdf|jpe?g|png|zip|docx?|xlsx?)$/i.test(u.pathname)) continue;
@@ -224,7 +272,6 @@ try {
         if (seen.has(k)) continue;
         seen.add(k); pages.push(k);
       } catch {}
-      if (pages.length >= (input.maxPages || 10)) break;
     }
   }
   let found = 0, skipped = [];
@@ -449,35 +496,63 @@ try {
     }
   }
 
-  if (input.design && want('ontwerp')) {
-    // Ontwerp en eerste sitepagina op drie breedtes; per rol en eigenschap één check over alle breedtes.
-    const diff = {};
-    const dp = await ctx.newPage(), sp = await ctx.newPage();
+  // Ontwerp: de HTML-pagina's uit Studio naast de gebouwde site. Per gekoppelde pagina screenshots
+  // (1440 en 375), stijl per onderdeel en de koppen. ponytail: geen 768 en geen pixelvergelijking
+  // (andere foto's en teksten maken die onbruikbaar); de screenshots naast elkaar doen dat werk.
+  let design = null;
+  if (dPages && want('ontwerp')) {
+    emit({ ev: 'phase', key: 'ontwerp' });
+    const dp = await dctx.newPage(), sp = await ctx.newPage();
     try {
-      for (const w of [375, 768, 1440]) {
-        for (const [p, u] of [[dp, input.design], [sp, pages[0]]]) { await p.setViewportSize({ width: w, height: 900 }); await p.goto(u, { waitUntil: 'load', timeout: 45000 }); await p.waitForTimeout(1500); }
-        const [d, s] = [await styles(dp), await styles(sp)];
-        for (const [role] of ROLES) {
-          if (!d[role] || !s[role]) continue; // ponytail: rol ontbreekt aan één kant, dan niets te vergelijken
+      // Koppelen aan de geteste pagina's: zelfde pad, anders zelfde laatste deel (als dat uniek is).
+      const sKey = (u) => trim(new URL(u).pathname);
+      const last = (k) => k.split('/').pop();
+      const pairs = [], unpaired = [];
+      for (const [k, dUrl] of dPages) {
+        let i = pageOut.findIndex((o) => sKey(o.url) === k);
+        if (i < 0 && k) { const m = pageOut.flatMap((o, n) => (last(sKey(o.url)) === last(k) ? [n] : [])); if (m.length === 1) i = m[0]; }
+        if (i >= 0 && !pairs.some((x) => x.i === i)) pairs.push({ i, key: k, dUrl }); else if (i < 0) unpaired.push(k || 'home');
+      }
+      const heads = (p) => p.$$eval('h1, h2, h3', (hs) => hs.filter((h) => h.offsetWidth > 0).map((h) => h.innerText.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim()).filter(Boolean));
+      const SEVS = { font: 'hoog', color: 'middel', size: 'middel', bg: 'middel', weight: 'middel', lh: 'laag', radius: 'laag', pad: 'laag' };
+      for (const [n, { i, dUrl }] of pairs.slice(0, 12).entries()) {
+        emit({ ev: 'phase', key: `ontwerp:pagina ${n + 1} van ${Math.min(pairs.length, 12)}` });
+        const out = pageOut[i], st = {};
+        for (const [p, u, side] of [[dp, dUrl, 'd'], [sp, out.url, 's']]) {
+          await p.setViewportSize({ width: 1440, height: 900 });
+          await p.goto(u, { waitUntil: 'load', timeout: 45000 }); await settle(p);
+          st[side + 1440] = await styles(p); st[side + 'h'] = await heads(p);
+          if (side === 'd') await capture(p, `${input.outDir}/${out.shot}-ontwerp-1440.jpg`);
+          await p.setViewportSize({ width: 375, height: 800 }); await p.waitForTimeout(400);
+          st[side + 375] = await styles(p);
+          if (side === 'd') await capture(p, `${input.outDir}/${out.shot}-ontwerp-375.jpg`, 78);
+        }
+        out.design = dUrl;
+        let compared = 0;
+        for (const [role, name] of ROLES) {
           for (const prop of Object.keys(PROPS)) {
-            if (!(prop in d[role])) continue;
-            const k = `${role}-${prop}`;
-            diff[k] ??= { role, prop, fails: [] };
-            if (!same(prop, d[role][prop], s[role][prop])) diff[k].fails.push(`${w}: ontwerp ${show(prop, d[role][prop])}, site ${show(prop, s[role][prop])}`);
+            const fails = [];
+            for (const w of [375, 1440]) {
+              const [d, x] = [st['d' + w][role], st['s' + w][role]];
+              if (!d || !x || !(prop in d)) continue;
+              compared++;
+              if (!same(prop, d[prop], x[prop])) fails.push(`${w}: ontwerp ${show(prop, d[prop])}, site ${show(prop, x[prop])}`);
+            }
+            if (st.d1440[role] && st.s1440[role] && prop in st.d1440[role]) add('ontwerp', `${role}-${prop}`, `${name}: ${PROPS[prop]} als in het ontwerp`, SEVS[prop], !fails.length, out.url, fails.join('\n') || null, `Zet de ${PROPS[prop]} van ${name.toLowerCase()} gelijk aan het ontwerp, of markeer het als bewuste keuze.`);
           }
         }
+        if (!compared) add('ontwerp', 'rollen', 'Ontwerp en site hebben vergelijkbare onderdelen', 'hoog', false, out.url, 'Geen koppen, tekst of knoppen gevonden aan beide kanten.', 'Controleer of het ontwerp-adres een gewone HTML-pagina is.');
+        const sh = new Set(st.sh), missing = [...new Set(st.dh)].filter((h) => !sh.has(h));
+        add('ontwerp', 'koppen', 'Alle koppen uit het ontwerp staan op de site', 'middel', !missing.length, out.url, missing.length ? `${missing.length} ontbreken: ${missing.slice(0, 5).map((h) => `"${h}"`).join(', ')}` : null, 'Kijk of deze secties ontbreken of een andere tekst hebben gekregen.');
       }
-      const SEVS = { font: 'hoog', color: 'middel', size: 'middel', bg: 'middel', weight: 'middel', lh: 'laag', radius: 'laag', pad: 'laag' };
-      for (const { role, prop, fails } of Object.values(diff)) {
-        const name = ROLES.find((r) => r[0] === role)[1];
-        add('ontwerp', `${role}-${prop}`, `${name}: ${PROPS[prop]} als in het ontwerp`, SEVS[prop], !fails.length, pages[0], fails.join('\n') || null, `Zet de ${PROPS[prop]} van ${name.toLowerCase()} gelijk aan het ontwerp, of markeer het als bewuste keuze.`);
-      }
-      if (!Object.keys(diff).length) add('ontwerp', 'rollen', 'Ontwerp en site hebben vergelijkbare onderdelen', 'hoog', false, input.design, 'Geen koppen, tekst of knoppen gevonden aan beide kanten.', 'Controleer of het ontwerp-adres een gewone HTML-pagina is.');
+      add('ontwerp', 'koppeling', "Pagina's van het ontwerp gevonden op de site", 'hoog', pairs.length > 0, input.design, pairs.length ? null : `Geen van de ${dPages.size} ontwerppagina's komt overeen met een geteste pagina.`, 'Test dezelfde pagina\'s als in het ontwerp, bijvoorbeeld via "Extra pagina\'s".');
+      design = { url: input.design, pairs: pairs.length, unpaired };
     } catch (e) {
-      add('ontwerp', 'laden', 'Ontwerp is te openen', 'kritiek', false, input.design, String(e.message).slice(0, 200), 'Controleer het ontwerp-adres. Previews achter het Studio-wachtwoord kan de suite nog niet openen.');
+      add('ontwerp', 'laden', 'Ontwerp is te vergelijken', 'kritiek', false, input.design, String(e.message).split('\n')[0].slice(0, 200), 'Controleer of het ontwerp en de site allebei bereikbaar zijn.');
     }
     await dp.close(); await sp.close();
   }
+  await dctx?.close();
 
   if (want('veiligheid')) {
     add('veiligheid', 'trackers', 'Geen trackers vóór toestemming', 'hoog', !trackersSeen.size, start.href, [...trackersSeen].join(', ') || null, 'Laad analytics en advertenties pas na toestemming via de cookiebanner.');
@@ -514,7 +589,7 @@ try {
     } finally { await chrome.kill(); }
   }
 
-  emit({ ev: 'done', pages: pageOut, checks, lighthouse, spelling: spell, found, skipped });
+  emit({ ev: 'done', pages: pageOut, checks, lighthouse, spelling: spell, found, skipped, design });
 } catch (e) {
   emit({ ev: 'error', message: String(e.stack || e).slice(0, 1000) });
   process.exitCode = 1;

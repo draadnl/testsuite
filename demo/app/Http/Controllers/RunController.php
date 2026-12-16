@@ -50,7 +50,7 @@ class RunController extends Controller
             'design_url' => ['nullable', 'url:http,https', 'max:500'],
             'url2' => ['exclude_unless:type,voorna', 'required', 'url:http,https', 'max:500', 'different:url'],
             'themes' => ['required', 'array', 'min:1'],
-            'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT))],
+            'themes.*' => [Rule::in(array_diff(array_keys(Score::THEMES), Score::NOT_BUILT, Score::APART))],
             'noindex' => ['boolean'],
             'extra' => ['nullable', 'string', 'max:500'],
         ], [
@@ -114,7 +114,7 @@ class RunController extends Controller
         $label = fn (?int $n) => $n === null ? null : ($n < 50 ? 'Onvoldoende' : ($n < 75 ? 'Aandacht nodig' : ($n < 90 ? 'Goed' : 'Topsite')));
         $themes = collect(Score::THEMES)->map(function ($name, $key) use ($run, $count, $label) {
             $score = $run->result['themes'][$key] ?? null;
-            $note = $score !== null ? $label($score) : (in_array($key, Score::NOT_BUILT) ? 'Komt later' : 'Niet gekozen');
+            $note = $score !== null ? $label($score) : (in_array($key, Score::NOT_BUILT) ? 'Komt later' : (in_array($key, Score::APART) ? 'Zonder ontwerp' : 'Niet gekozen'));
 
             return ['name' => $name, 'score' => $score, 'note' => $note, 'count' => $count[$key] ?? 0];
         })->values()->all();
@@ -264,7 +264,7 @@ class RunController extends Controller
 
     private static function themeList(): array
     {
-        return collect(Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'available' => ! in_array($key, Score::NOT_BUILT)])->values()->all();
+        return collect(Score::THEMES)->map(fn ($name, $key) => ['key' => $key, 'name' => $name, 'available' => ! in_array($key, [...Score::NOT_BUILT, ...Score::APART])])->values()->all();
     }
 
     /** Screenshot van een test; alleen voor wie is ingelogd (staat niet in de openbare map). */

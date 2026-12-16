@@ -17,7 +17,10 @@ class Score
     ];
 
     // ponytail: nog niet gebouwd.
-    public const NOT_BUILT = ['ontwerp', 'agents'];
+    public const NOT_BUILT = ['agents'];
+
+    /** Los van de rest: alleen met een ontwerp-adres, en niet in het totaalcijfer. */
+    public const APART = ['ontwerp'];
 
     public const WEIGHT = ['kritiek' => 10, 'hoog' => 5, 'middel' => 2, 'laag' => 1];
 
@@ -51,12 +54,14 @@ class Score
         usort($findings, fn ($a, $b) => [self::SEV_ORDER[$a['sev']], $scores[$a['theme']] ?? 100] <=> [self::SEV_ORDER[$b['sev']], $scores[$b['theme']] ?? 100]);
 
         $blocking = count(array_filter($findings, fn ($f) => $f['sev'] === 'kritiek'));
-        $measured = array_filter($scores, fn ($s) => $s !== null);
-        $complete = ! array_diff(array_diff(array_keys(self::THEMES), self::NOT_BUILT), $themes);
+        // Ontwerp telt niet mee in het totaal: dat gaat over hoe goed het ontwerp is nagebouwd, niet over de site.
+        $measured = array_filter($scores, fn ($s, $k) => $s !== null && ! in_array($k, self::APART), ARRAY_FILTER_USE_BOTH);
+        $complete = ! array_diff(array_keys(self::THEMES), self::NOT_BUILT, self::APART, $themes);
         $totalScore = $complete && $measured ? (int) round(array_sum($measured) / count($measured)) : null;
         // Eén thema gekozen: die themascore is de score.
-        if (count($themes) === 1) {
-            $totalScore = $scores[$themes[0]] ?? null;
+        $own = array_values(array_diff($themes, self::APART));
+        if (count($own) === 1) {
+            $totalScore = $scores[$own[0]] ?? null;
         }
         $capped = $totalScore !== null && $blocking >= 3 && $totalScore > 69;
 

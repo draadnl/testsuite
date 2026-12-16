@@ -39,6 +39,8 @@ return [
     'studio' => [
         'url' => rtrim(env('STUDIO_URL', 'https://studio.draad.nl'), '/'),
         'client_id' => env('STUDIO_CLIENT_ID', '0b6a3c1e-7d2f-4f5a-9c8e-497d0a7c0b1e'),
+        // Zelfde waarde als SCREENSHOT_SECRET van Studio: opent ontwerp-previews achter het klantwachtwoord.
+        'preview_token' => env('STUDIO_PREVIEW_TOKEN'),
     ],
 
 ];

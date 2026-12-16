@@ -45,6 +45,7 @@ type Result = {
     checked: number;
     found?: number;
     skipped?: string[];
+    design?: { url: string; pairs: number; unpaired: string[] } | null;
     lighthouse: (Lh & { mobile?: Lh; desktop?: Lh }) | null;
 };
 type Run = {
@@ -58,7 +59,7 @@ type Run = {
     status: "wachtrij" | "bezig" | "klaar" | "mislukt";
     phase: string | null;
     pages:
-        { url: string; state?: string; title?: string; shot?: string; browsers?: string[] }[] | null;
+        { url: string; state?: string; title?: string; shot?: string; browsers?: string[]; design?: string }[] | null;
     score: number | null;
     result: Result | null;
     error: string | null;
@@ -238,7 +239,7 @@ function Busy({ run, themes }: Props) {
     const [phase, brLabel, brProg] = (run.phase ?? "kiezen").split(":");
     const [brDone, brTotal] = (brProg ?? "0/1").split("/").map(Number);
     const [brName, brAt] = [brLabel?.split(" ")[0], Number(brLabel?.split(" ")[1]?.split("/")[0] ?? 0) - 1]; // "Safari", rij-index
-    const order = ["kiezen", "site", "meten", "browsers", "lighthouse", "score"];
+    const order = ["kiezen", "site", "meten", "browsers", "ontwerp", "lighthouse", "score"];
     const at = run.status === "wachtrij" ? -1 : order.indexOf(phase);
     // Na het meten zijn alle pagina's klaar (de laatste krijgt geen eigen "klaar"-melding).
     const done = at > 2 ? pages.length : pages.filter((p) => p.state === "klaar").length;
@@ -255,8 +256,10 @@ function Busy({ run, themes }: Props) {
                   : at === 3
                     ? 50 + (35 * brDone) / Math.max(brTotal, 1)
                     : at === 4
-                      ? 88
-                      : 95,
+                      ? 86
+                      : at === 5
+                        ? 90
+                        : 95,
     );
     const withLh = run.themes.includes("snelheid");
     const phases: [string, string, string][] = [
@@ -285,6 +288,11 @@ function Busy({ run, themes }: Props) {
                   : "Dezelfde pagina's in Firefox en WebKit",
         ],
         [
+            "ontwerp",
+            "Ontwerp vergelijken",
+            !run.design_url ? "Niet gekozen" : phase === "ontwerp" && brLabel ? brLabel[0].toUpperCase() + brLabel.slice(1) : "Pagina's naast het ontwerp",
+        ],
+        [
             "lighthouse",
             "Lighthouse",
             withLh ? "Mobiel en desktop, eerste pagina" : "Niet gekozen",
@@ -300,8 +308,10 @@ function Busy({ run, themes }: Props) {
             : at === 3 && brName && pages[brAt]
               ? `pagina ${brAt + 1} van ${pages.length} in ${brName} (${path(pages[brAt].url)})`
               : at === 4
-                ? "snelheid meten met Lighthouse"
-                : null;
+                ? `ontwerp vergelijken${brLabel ? ", " + brLabel : ""}`
+                : at === 5
+                  ? "snelheid meten met Lighthouse"
+                  : null;
     // Status per rij: na Chrome lopen Firefox en daarna Safari dezelfde lijst nog eens langs.
     const rowState = (p: (typeof pages)[number], i: number): ["d" | "b" | "", string] => {
         if (at < 3) return p.state === "klaar" ? ["d", "Klaar"] : p.state === "bezig" ? ["b", "Bezig in Chrome"] : ["", "Wacht"];
@@ -385,7 +395,7 @@ function Busy({ run, themes }: Props) {
 
             <div className="phases">
                 {phases.map(([k, b, s], i) => {
-                    const skip = (k === "lighthouse" && !withLh) || (k === "browsers" && !withBr);
+                    const skip = (k === "lighthouse" && !withLh) || (k === "browsers" && !withBr) || (k === "ontwerp" && !run.design_url);
                     const state =
                         at > i || (skip && at > 2)
                             ? "done"
@@ -1373,6 +1383,21 @@ function Report({
                         </svg>
                     </button>
                 </div>
+            )}
+            {run.result?.design && (
+                <p className="skip small">
+                    <b>
+                        {run.result.design.pairs} pagina{run.result.design.pairs === 1 ? "" : "'s"} gekoppeld aan het{" "}
+                        <a href={run.result.design.url} target="_blank" rel="noreferrer">
+                            ontwerp
+                        </a>
+                        .
+                    </b>{" "}
+                    {run.result.design.unpaired.length
+                        ? `Niet gevonden tussen de geteste pagina's: ${run.result.design.unpaired.join(", ")}. Voeg ze toe via "Extra pagina's" om ze ook te vergelijken.`
+                        : "Alle pagina's uit het ontwerp zijn vergeleken."}{" "}
+                    Wissel bij Geteste pagina's tussen Ontwerp en Site.
+                </p>
             )}
             {!!run.result?.skipped?.length && (
                 <details className="wl-ex skip">

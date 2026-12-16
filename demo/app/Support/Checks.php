@@ -80,7 +80,9 @@ class Checks
             [['llms'], 'llms.txt bestaat', 'laag', 'site', '/llms.txt is bereikbaar.', 'llms'],
         ],
         'ontwerp' => [
-            [['*-*', 'rollen', 'laden'], 'Stijl gelijk aan het ontwerp', 'per eigenschap', 'eerste', 'Lettertype, grootte, dikte, kleuren, afronding en ruimte van knoppen, koppen en tekst, op 375, 768 en 1440 pixels.', 'draad'],
+            [['laden', 'koppeling'], "Ontwerp is te openen en de pagina's zijn gekoppeld", 'kritiek', 'site', "De suite opent het ontwerp in Studio en vindt dezelfde pagina's op de site.", 'draad'],
+            [['*-*', 'rollen'], 'Stijl gelijk aan het ontwerp', 'per eigenschap', 'pagina', 'Lettertype, grootte, dikte, kleuren, afronding en ruimte van koppen, tekst, links, knoppen en velden, op 375 en 1440 pixels.', 'draad'],
+            [['koppen'], 'Alle koppen uit het ontwerp staan op de site', 'middel', 'pagina', 'Koppen (h1 tot h3) uit het ontwerp die op de site ontbreken: een weggevallen sectie of andere tekst.', 'draad'],
         ],
     ];
 }

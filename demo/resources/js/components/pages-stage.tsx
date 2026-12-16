@@ -4,7 +4,7 @@ import { path } from '@/components/testsuite';
 const pad = (u: string) => path(u).replace(/(.)\/$/, '$1');
 
 type Sev = 'kritiek' | 'hoog' | 'middel' | 'laag';
-type Page = { url: string; title?: string; status?: number; shot?: string; browsers?: string[] };
+type Page = { url: string; title?: string; status?: number; shot?: string; browsers?: string[]; design?: string };
 const BROWSERS = [['chrome', 'Chrome'], ['ff', 'Firefox'], ['wk', 'Safari']] as const;
 type F = { sev: Sev; st: string; title?: string; theme?: string; fix?: string | null; pages: { url: string | null; detail?: string | null }[] };
 
@@ -15,7 +15,7 @@ const two = (n: number) => String(n).padStart(2, '0');
 type Voor = { host: string; base: string; shots: Record<string, string> };
 
 export default function PagesStage({ pages, findings, shotBase, withShots, voor, names = {} }: { pages: Page[]; findings: F[]; shotBase: string; withShots: boolean; voor?: Voor; names?: Record<string, string> }) {
-    const [side, setSide] = useState<'na' | 'voor'>('na');
+    const [side, setSide] = useState<'na' | 'voor' | 'ontwerp'>('na');
     const [br, setBr] = useState<string>('chrome');
     const [cur, setCur] = useState(0);
     const [w, setW] = useState<375 | 1440>(1440);
@@ -24,12 +24,15 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
     const page = pages[cur];
     const voorShot = (p: Page) => voor?.shots[pad(p.url)];
     const isVoor = side === 'voor' && !!page && !!voorShot(page);
+    const isDesign = side === 'ontwerp' && !!page?.design;
     const src = (p: Page, width: number) =>
         side === 'voor' && voorShot(p)
             ? `${voor!.base}/${voorShot(p)}-${width}.jpg`
+            : side === 'ontwerp' && p.design
+            ? `${shotBase}/${p.shot}-ontwerp-${width}.jpg`
             : `${shotBase}/${p.shot}${br !== 'chrome' && p.browsers?.includes(br) ? '-' + br : ''}-${width}.jpg`;
     // Chrome, Firefox of Safari (WebKit): alleen als de runner die screenshots heeft gemaakt.
-    const brToggle = !!page?.browsers?.length && !isVoor && (
+    const brToggle = !!page?.browsers?.length && !isVoor && !isDesign && (
         <div className="seg" role="group" aria-label="Browser">
             {BROWSERS.map(([k, n]) => (
                 <button key={k} type="button" aria-pressed={br === k} onClick={() => setBr(k)} disabled={k !== 'chrome' && !page.browsers!.includes(k)}>
@@ -39,11 +42,14 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
         </div>
     );
     // Wisselen tussen voor en na; zelfde pagina, zelfde scrollpositie, dus verschillen springen eruit.
-    const toggle = voor && (
-        <div className="seg" role="group" aria-label="Voor of na">
-            {(['voor', 'na'] as const).map((x) => (
-                <button key={x} type="button" aria-pressed={side === x} onClick={() => setSide(x)} disabled={x === 'voor' && !!page && !voorShot(page)}>
-                    {x === 'voor' ? 'Voor' : 'Na'}
+    // Voor/Na bij een voor-en-na-test, Ontwerp/Site als er een ontwerp is vergeleken.
+    const hasDesign = pages.some((p) => p.design);
+    const sides = [...(voor ? [['voor', 'Voor']] : []), ...(hasDesign ? [['ontwerp', 'Ontwerp']] : []), ['na', voor ? 'Na' : 'Site']] as ['voor' | 'ontwerp' | 'na', string][];
+    const toggle = sides.length > 1 && (
+        <div className="seg" role="group" aria-label={hasDesign ? 'Ontwerp of site' : 'Voor of na'}>
+            {sides.map(([x, n]) => (
+                <button key={x} type="button" aria-pressed={side === x} onClick={() => setSide(x)} disabled={!!page && ((x === 'voor' && !voorShot(page)) || (x === 'ontwerp' && !page.design))}>
+                    {n}
                 </button>
             ))}
         </div>
@@ -85,7 +91,7 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
                         {pages.length} pagina{pages.length === 1 ? '' : "'s"} <em className="r">in beeld</em>
                     </h2>
                 </div>
-                {withShots && <p className="small">Kies een pagina. {voor && <>Met Voor en Na rechtsboven wissel je tussen {voor.host} en de nieuwe versie. </>}Klik op het scherm om hem over de volle hoogte te bekijken. Pijltjestoetsen bladeren.</p>}
+                {withShots && <p className="small">Kies een pagina. {voor && <>Met Voor en Na rechtsboven wissel je tussen {voor.host} en de nieuwe versie. </>}{hasDesign && <>Met Ontwerp en Site rechtsboven leg je het ontwerp naast de gebouwde pagina. </>}Klik op het scherm om hem over de volle hoogte te bekijken. Pijltjestoetsen bladeren.</p>}
             </div>
 
             <div className={'pg-split' + (withShots ? '' : ' no-shots')}>
@@ -115,13 +121,13 @@ export default function PagesStage({ pages, findings, shotBase, withShots, voor,
                     <div className="stage">
                         <div className="stage-top">
                             <span className="stage-n">{two(cur + 1)}</span>
-                            <a href={isVoor ? `https://${voor!.host}${pad(page.url)}` : page.url} target="_blank" rel="noreferrer" className="stage-url">
-                                {isVoor ? `${voor!.host}${pad(page.url)}` : page.url} <span aria-hidden="true">↗</span>
+                            <a href={isDesign ? page.design : isVoor ? `https://${voor!.host}${pad(page.url)}` : page.url} target="_blank" rel="noreferrer" className="stage-url">
+                                {isDesign ? 'Ontwerp: ' + page.design!.replace(/^https?:\/\//, '') : isVoor ? `${voor!.host}${pad(page.url)}` : page.url} <span aria-hidden="true">↗</span>
                             </a>
                             {brToggle}
                             {toggle}
                         </div>
-                        <div className={'stage-devices' + (isVoor ? ' is-voor' : '')} key={page.url + side + br}>
+                        <div className={'stage-devices' + (isVoor || isDesign ? ' is-voor' : '')} key={page.url + side + br}>
                             <button type="button" className="dev desk" onClick={() => open(cur, 1440)} aria-label={`${path(page.url)} op 1440 pixels groot bekijken`}>
                                 <span className="chrome" aria-hidden="true">
                                     <i />
