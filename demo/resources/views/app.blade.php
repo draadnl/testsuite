@@ -25,5 +25,6 @@
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />
+        <script src="https://studio.draad.nl/beheer/studio-connector.js"></script>
     </body>
 </html>
