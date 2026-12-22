@@ -35,6 +35,7 @@ class Score
     /**
      * Themascore = 100 × gewogen deel geslaagde checks.
      * Totaal = gemiddelde van de thema's, alleen als alle beschikbare thema's meedoen.
+     * Naar beneden afgerond: 100 alleen als er niets openstaat (99,5 is geen 100).
      * Drie of meer kritieke fouten: totaal maximaal 69.
      */
     public static function calculate(array $checks, array $themes, bool $noindex = false, ?\DateTimeInterface $at = null): array
@@ -44,7 +45,7 @@ class Score
             $mine = array_filter($checks, fn ($c) => $c['theme'] === $theme);
             $total = array_sum(array_map(fn ($c) => self::WEIGHT[$c['sev']], $mine));
             $passed = array_sum(array_map(fn ($c) => $c['pass'] ? self::WEIGHT[$c['sev']] : 0, $mine));
-            $scores[$theme] = $total ? (int) round(100 * $passed / $total) : null;
+            $scores[$theme] = $total ? (int) floor(100 * $passed / $total) : null;
         }
 
         // Checks die /checks als "Eén keer per site" noemt: in het overzicht "hele site" in plaats van de homepage.
@@ -76,7 +77,7 @@ class Score
         $measured = array_filter($scores, fn ($s, $k) => $s !== null && ! in_array($k, self::APART), ARRAY_FILTER_USE_BOTH);
         $later = array_keys(array_filter(self::ADDED, fn ($d) => $at && $at->format('Y-m-d') < $d));
         $complete = ! array_diff(array_keys(self::THEMES), self::NOT_BUILT, self::APART, $later, $noindex ? self::NOINDEX : [], $themes);
-        $totalScore = $complete && $measured ? (int) round(array_sum($measured) / count($measured)) : null;
+        $totalScore = $complete && $measured ? (int) floor(array_sum($measured) / count($measured)) : null;
         // Eén thema gekozen: die themascore is de score.
         $own = array_values(array_diff($themes, self::APART));
         if (count($own) === 1) {

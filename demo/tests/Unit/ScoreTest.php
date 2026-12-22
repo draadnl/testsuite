@@ -23,6 +23,14 @@ it('geeft alleen een totaal bij alle thema\'s en kapt af op 69 bij drie kritieke
     expect($r['total'])->toBe(69)->and($r['capped'])->toBeTrue()->and($r['blocking'])->toBe(3);
 });
 
+it('rondt naar beneden af: met een open bevinding nooit 100', function () use ($c, $all) {
+    // werking: 50× hoog geslaagd + 1× laag gezakt = 250/251 = 99,6; andere thema's 100; totaal ~99,9
+    $checks = array_map(fn ($t) => $c($t, 'laag', true), $all);
+    $checks = [...$checks, ...array_fill(0, 50, $c('werking', 'hoog', true)), $c('werking', 'laag', false, 'open')];
+    $r = Score::calculate($checks, $all);
+    expect($r['themes']['werking'])->toBe(99)->and($r['total'])->toBe(99);
+});
+
 it('gebruikt de themascore als totaal bij één thema', function () {
     $checks = [
         ['theme' => 'snelheid', 'id' => 'a', 'title' => 'A', 'sev' => 'hoog', 'pass' => true, 'where' => 'https://x.nl', 'detail' => null, 'fix' => null],
